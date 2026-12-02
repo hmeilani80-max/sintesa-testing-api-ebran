@@ -442,7 +442,7 @@ Deno.serve(async (req: Request) => {
       for (const config of selectedActors) {
         const allowStart = activeCount < maxConcurrentRuns;
         try {
-          const result = await processCategory(base, serviceKey, apifyToken, category, config, topics, maxItems, maxCost, allowStart, true);
+          const result = await processCategory(base, serviceKey, apifyToken, category, config, topics, maxItems, maxCost, allowStart);
           results.push(result);
           if (result.status === "running" && result.startedNew === true) activeCount++;
         } catch (error) {

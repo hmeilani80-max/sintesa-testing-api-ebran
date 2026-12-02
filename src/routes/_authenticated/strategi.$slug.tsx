@@ -65,6 +65,7 @@ function StrategyDetail() {
       return () => { active = false; };
     }
 
+    setObservations([]);
     setObservationsLoading(true);
     setObservationsError(null);
     void db

@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
 
- import { type SituationEntry } from "./data";
+import { type SituationEntry } from "./data";
 
 const db = supabase as any;
 
@@ -55,9 +55,7 @@ function getTodayIndonesia(): string {
 
 /**
  * Sinkronkan topik ke tabel relasional Supabase.
- *
- * app_state tetap digunakan sebagai penyimpanan utama
- * selama masa transisi.
+ * Tabel ini menjadi sumber utama pembacaan Topik Pantauan.
  */
 async function syncTopicToDatabase(
   topic: SituationEntry,
@@ -338,7 +336,7 @@ export function SituationProvider({
     };
   }, []);
 
-   const topics = useMemo<SituationEntry[]>(() => {
+  const topics = useMemo<SituationEntry[]>(() => {
     const monitoredSystemFindings = databaseFindings
       .filter((item) => databaseMonitoredSlugs.includes(item.slug))
       .map((item) => ({

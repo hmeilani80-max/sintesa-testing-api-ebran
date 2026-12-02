@@ -52,6 +52,18 @@ const statusLabel: Record<string, string> = {
   partial: "Sebagian berhasil",
   failed: "Gagal",
 };
+const topicLabel: Record<string, string> = {
+  "demonstrasi-nasional": "Demonstrasi Nasional",
+  "dugaan-serangan-siber": "Dugaan Serangan Siber",
+  "gangguan-layanan-publik": "Gangguan Layanan Publik",
+  "informasi-bencana": "Informasi Bencana",
+  "dinamika-politik-pemerintahan": "Politik dan Pemerintahan",
+  "ekonomi-stabilitas-harga": "Ekonomi dan Stabilitas Harga",
+  "ketenagakerjaan-hubungan-industrial": "Ketenagakerjaan",
+  "kesehatan-publik-wabah": "Kesehatan Publik",
+  "keamanan-konflik-sosial": "Keamanan dan Konflik Sosial",
+  "infrastruktur-transportasi": "Infrastruktur dan Transportasi",
+};
 
 function formatDate(value: string | null) {
   if (!value) return "Belum selesai";
@@ -154,7 +166,7 @@ function SituationSources() {
           <CardContent>
             {items.length === 0 ? <p className="text-sm text-muted-foreground">Belum ada item terkumpul.</p> : <div className="space-y-3">
               {items.map((item) => <article key={item.id} className="rounded-lg border p-3">
-                <div className="mb-2 flex flex-wrap items-center gap-2"><Badge variant="outline">{categoryLabel[item.source_category] ?? item.source_category}</Badge><Badge variant={item.match_status === "matched" ? "default" : "secondary"}>{item.match_status}</Badge><span className="text-xs text-muted-foreground">{formatDate(item.published_at)}</span></div>
+                <div className="mb-2 flex flex-wrap items-center gap-2"><Badge variant="outline">{categoryLabel[item.source_category] ?? item.source_category}</Badge><Badge variant={item.match_status === "matched" ? "default" : "secondary"}>{item.match_status === "matched" ? "Terklasifikasi" : item.match_status}</Badge>{item.topic_slug && <Badge variant="outline">{topicLabel[item.topic_slug] ?? item.topic_slug}</Badge>}<span className="text-xs text-muted-foreground">{formatDate(item.published_at)}</span></div>
                 <h3 className="font-medium">{item.title ?? "Tanpa judul"}</h3>
                 <p className="mt-1 line-clamp-3 text-sm text-muted-foreground">{item.content}</p>
                 <p className="mt-2 text-xs text-muted-foreground">{[item.source_name,item.platform,item.province ?? item.region].filter(Boolean).join(" · ") || "Metadata sumber belum tersedia"}</p>

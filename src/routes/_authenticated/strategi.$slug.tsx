@@ -116,10 +116,16 @@ function StrategyDetail() {
     .map(([narrative, count]) => narrative + " (" + count + " observasi)");
   const sourceRows = observations.map((item) => {
     const metadata = item.metadata ?? {};
-    const sourceName = typeof metadata.source_name === "string"
-      ? metadata.source_name
-      : item.source_url ? (() => { try { return new URL(item.source_url).hostname; } catch { return "Sumber eksternal"; } })()
-      : "Sumber tidak dicantumkan";
+    let sourceName = "Sumber tidak dicantumkan";
+    if (typeof metadata.source_name === "string") {
+      sourceName = metadata.source_name;
+    } else if (item.source_url) {
+      try {
+        sourceName = new URL(item.source_url).hostname;
+      } catch {
+        sourceName = "Sumber eksternal";
+      }
+    }
     return {
       id: item.id,
       statement: item.narrative || item.content || "Konten observasi tidak tersedia",

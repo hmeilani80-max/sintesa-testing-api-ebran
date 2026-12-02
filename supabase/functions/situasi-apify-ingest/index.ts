@@ -132,41 +132,32 @@ function apifyActorId(actorId: string): string {
   return actorId.includes("/") && !actorId.includes("~") ? actorId.replace("/", "~") : actorId;
 }
 
-function buildActorInput(config: ActorConfig, topics: Topic[], pilotGoogleNews = false): Record<string, unknown> {
-  if (!config.queryField) return config.input;
-  const fieldName = config.queryField.trim();
-  if (!fieldName) return config.input;
-  const existing = Array.isArray(config.input[fieldName])
-    ? (config.input[fieldName] as unknown[]).filter((value): value is string => typeof value === "string")
-    : [];
-  const terms = [...new Set(topics.flatMap((topic) => [
-    topic.name,
-    ...(topic.keywords ?? []).slice(0, 2),
-  ]).map((term) => term.trim()).filter(Boolean))].slice(0, 20);
-  const nationwideQueries = terms.map((term) => `${term} Indonesia`);
-  const provinceQueries = terms.flatMap((term) => INDONESIA_PROVINCES.map((province) => `${term} ${province}`));
-  const expanded = [...new Set([...existing, ...nationwideQueries, ...provinceQueries])].slice(0, Math.min(pilotGoogleNews ? 10 : 1000, Math.max(1, config.maxQueries ?? (pilotGoogleNews ? 10 : 100))));
-  const configuredValue = config.input[fieldName];
-  // Most search Actors accept arrays; Google SERP-style Actors accept one query string.
-  const queryValue = Array.isArray(configuredValue) || configuredValue === undefined
-    ? expanded
-    : typeof configuredValue === "string"
-      ? [...new Set([configuredValue, ...nationwideQueries.slice(0, 4)])].join(" OR ").slice(0, 900)
-      : configuredValue;
-  const input = { ...config.input, [fieldName]: queryValue };
-  if (pilotGoogleNews) {
-    input.maxArticles = Math.min(10, Math.max(1, Number(config.input.maxArticles) || 10));
-    input.period = "1d";
-    input.country = "ID";
-    input.language = "id";
-    input.sortBy = "date";
-    input.resolveUrls = true;
-    input.fetchArticleText = false;
-    input.onlyNew = false;
-  }
-  return input;
-}
+const GOOGLE_NEWS_TOPIC_SLUGS = [
+  "dinamika-politik-pemerintahan",
+  "ekonomi-stabilitas-harga",
+  "ketenagakerjaan-hubungan-industrial",
+  "kesehatan-publik-wabah",
+  "keamanan-konflik-sosial",
+  "infrastruktur-transportasi",
+];
 
+function buildActorInput(config: ActorConfig, topics: Topic[]): Record<string, unknown> {
+  if (config.queryField?.trim() !== "queries") return config.input;
+  const selectedTopics = topics.filter((topic) => GOOGLE_NEWS_TOPIC_SLUGS.includes(topic.slug));
+  if (selectedTopics.length !== GOOGLE_NEWS_TOPIC_SLUGS.length) {
+    throw new Error("Taksonomi enam kategori Situasi belum lengkap; Google News tidak dijalankan.");
+  }
+  const locations = ["Indonesia", ...INDONESIA_PROVINCES];
+  const queries = selectedTopics.flatMap((topic) => {
+    const terms = [...new Set([topic.name, ...(topic.keywords ?? [])].map((term) => term.trim()).filter(Boolean))].slice(0, 8);
+    const groupedTerms = terms.map((term) => term.includes(" ") ? `"${term}"` : term).join(" OR ");
+    return locations.map((location) => `(${groupedTerms}) ${location}`.slice(0, 500));
+  });
+  // 6 topics × (1 national + 38 provincial) = 234 feeds.
+  // One article/feed keeps the expected output close to 234 articles and the run under its USD 0.50 cap.
+  return { ...config.input, queries, maxArticles: 1, period: "1d", country: "ID", language: "id",
+    sortBy: "date", resolveUrls: true, fetchArticleText: false, onlyNew: false };
+}
 function matchTopic(text: string, topics: Topic[]): Topic | null {
   const normalized = text.toLocaleLowerCase("id-ID");
   let best: { topic: Topic; score: number } | null = null;
@@ -272,7 +263,6 @@ async function consumeDataset(
 async function processCategory(
   base: string, serviceKey: string, apifyToken: string, category: Category,
   config: ActorConfig, topics: Topic[], maxItems: number, maxCost: number, allowStart: boolean,
-  pilotGoogleNews = false,
 ) {
   const existing = await rest(base, serviceKey,
     `situasi_apify_ingestion_runs?source_category=eq.${category}&actor_id=eq.${encodeURIComponent(config.actorId)}&status=eq.running&actor_run_id=not.is.null&order=started_at.asc&limit=1`) as Record<string, unknown>[];
@@ -293,7 +283,7 @@ async function processCategory(
     try {
       started = unwrapApifyData(await apify(apifyToken,
         `actors/${encodeURIComponent(apifyActorId(config.actorId))}/runs?waitForFinish=30&maxTotalChargeUsd=${maxCost}`,
-        "POST", buildActorInput(config, topics, pilotGoogleNews)));
+        "POST", buildActorInput(config, topics)));
     } catch (error) {
       await updateRun(base, serviceKey, String(log.id), {
         status: "failed",
@@ -374,7 +364,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Body wajib JSON dengan category dan actorId." }, 400);
   }
   if (requestedCategory !== "news" || requestedActorId !== "mastertools/google-news-scraper") {
-    return json({ error: "Mode pilot hanya mengizinkan news / mastertools/google-news-scraper." }, 400);
+    return json({ error: "Kolektor terjadwal saat ini hanya mengizinkan news / mastertools/google-news-scraper." }, 400);
   }
 
   let rawActorConfig: Record<string, unknown>;
@@ -403,12 +393,17 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Konfigurasi Google News harus tepat satu Actor dengan ID mastertools/google-news-scraper pada APIFY_SITUASI_ACTORS.news." }, 503);
   }
 
-  const maxItems = importRunId ? 50 : Math.min(500, Math.max(1, Number(Deno.env.get("APIFY_MAX_ITEMS") ?? "30") || 30));
+  const maxItems = importRunId ? 50 : Math.min(500, Math.max(234, Number(Deno.env.get("APIFY_MAX_ITEMS") ?? "500") || 500));
   const maxCost = Math.min(25, Math.max(0.5, Number(Deno.env.get("APIFY_MAX_TOTAL_CHARGE_USD") ?? "0.5") || 0.5));
   const maxConcurrentRuns = Math.min(5, Math.max(1, Number(Deno.env.get("APIFY_MAX_CONCURRENT_RUNS") ?? "5") || 5));
   const base = supabaseUrl.replace(/\/$/, "");
   try {
     const topics = await rest(base, serviceKey, "situasi_system_findings?select=slug,name,keywords") as Topic[];
+    if (!importRunId) {
+      const availableSlugs = new Set(topics.map((topic) => topic.slug));
+      const missingSlugs = GOOGLE_NEWS_TOPIC_SLUGS.filter((slug) => !availableSlugs.has(slug));
+      if (missingSlugs.length) return json({ error: "Kategori Google News belum lengkap.", missingSlugs }, 503);
+    }
     if (importRunId) {
       if (!/^[A-Za-z0-9_-]{8,64}$/.test(importRunId)) return json({ error: "Run ID Apify tidak valid." }, 400);
       const runResponse = await apify(apifyToken, `actor-runs/${encodeURIComponent(importRunId)}`);

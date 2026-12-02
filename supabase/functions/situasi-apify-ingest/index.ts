@@ -224,8 +224,17 @@ async function consumeDataset(
         raw_item: raw,
       }, "resolution=ignore-duplicates,return=representation");
       const rawInserted = Array.isArray(saved) && saved.length > 0;
-      if (rawInserted) stats.items_saved++;
-      else stats.duplicates_skipped++;
+      if (rawInserted) {
+        stats.items_saved++;
+      } else {
+        stats.duplicates_skipped++;
+        // Re-importing an existing dataset must refresh classification fields
+        // so newly added taxonomy topics can classify already stored items.
+        await rest(base, serviceKey, `situasi_apify_items?item_hash=eq.${encodeURIComponent(hash)}`, "PATCH", {
+          topic_slug: topic?.slug ?? null,
+          match_status: !item.url ? "missing_source_url" : !item.publishedAt ? "missing_timestamp" : topic ? "matched" : "unmatched",
+        }, "return=minimal");
+      }
 
       if (!topic || !item.url || !item.publishedAt) {
         stats.unmatched_items++;

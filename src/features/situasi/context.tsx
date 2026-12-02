@@ -11,11 +11,7 @@ import type { ReactNode } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
 
-import { field, useCloudState } from "@/hooks/use-cloud-state";
-import {
-  monitoredTopics,
-  type SituationEntry,
-} from "./data";
+import { type SituationEntry } from "./data";
 
 const db = supabase as any;
 
@@ -59,13 +55,11 @@ function getTodayIndonesia(): string {
 
 /**
  * Sinkronkan topik ke tabel relasional Supabase.
- *
- * app_state tetap digunakan sebagai penyimpanan utama
- * selama masa transisi.
+ * Tabel ini menjadi sumber utama pembacaan Topik Pantauan.
  */
 async function syncTopicToDatabase(
   topic: SituationEntry,
-): Promise<void> {
+): Promise<boolean> {
   const { error } = await db
     .from("situasi_topics")
     .upsert(
@@ -95,13 +89,14 @@ async function syncTopicToDatabase(
       error.message,
       { slug: topic.slug },
     );
-    return;
+    return false;
   }
 
   console.info(
     "[Situasi] Topik berhasil disinkronkan:",
     topic.slug,
   );
+  return true;
 }
 
 /**
@@ -109,7 +104,7 @@ async function syncTopicToDatabase(
  */
 async function syncMonitoringToDatabase(
   slug: string,
-): Promise<void> {
+): Promise<boolean> {
   const { error } = await db
     .from("situasi_topic_monitoring")
     .upsert(
@@ -126,13 +121,14 @@ async function syncMonitoringToDatabase(
       error.message,
       { slug },
     );
-    return;
+    return false;
   }
 
   console.info(
     "[Situasi] Pantauan berhasil disinkronkan:",
     slug,
   );
+  return true;
 }
 
 export function SituationProvider({
@@ -140,12 +136,12 @@ export function SituationProvider({
 }: {
   children: ReactNode;
 }) {
-  const [cloud, setCloud] = useCloudState("situasi", {
-    monitoredSlugs: [] as string[],
-    createdTopics: [] as SituationEntry[],
-  });
   const [databaseFindings, setDatabaseFindings] =
     useState<SituationEntry[]>([]);
+  const [databaseTopics, setDatabaseTopics] =
+    useState<SituationEntry[]>([]);
+  const [databaseMonitoredSlugs, setDatabaseMonitoredSlugs] =
+    useState<string[]>([]);
 
   // Temuan Sistem selalu dibaca dari Supabase. Jika database gagal atau kosong,
   // tampilkan kondisi kosong agar data contoh tidak disamarkan sebagai temuan aktual.
@@ -221,42 +217,158 @@ export function SituationProvider({
     };
   }, []);
 
-  const monitoredSlugs: string[] = Array.isArray(
-    cloud.monitoredSlugs,
-  )
-    ? cloud.monitoredSlugs
-    : [];
+  // Topik Pantauan dan metriknya dibaca dari tabel relasional.
+  // Angka konten, aktor, dan narasi dihitung dari observasi aktual,
+  // bukan metadata atau konstanta contoh frontend.
+  useEffect(() => {
+    let cancelled = false;
 
-  const createdTopics: SituationEntry[] = Array.isArray(
-    cloud.createdTopics,
-  )
-    ? cloud.createdTopics
-    : [];
+    async function loadDatabaseTopics() {
+      const [topicResult, monitoringResult] = await Promise.all([
+        db
+          .from("situasi_topics")
+          .select("slug,name,status,description,platforms,region_scope,keywords,created_at,metadata")
+          .order("created_at", { ascending: false }),
+        db
+          .from("situasi_topic_monitoring")
+          .select("finding_slug"),
+      ]);
 
-  const setMonitoredSlugs = field(
-    setCloud,
-    "monitoredSlugs",
-  );
+      if (cancelled) return;
 
-  const setCreatedTopics = field(
-    setCloud,
-    "createdTopics",
-  );
+      if (topicResult.error || monitoringResult.error) {
+        console.error(
+          "[Situasi] Gagal memuat topik atau status pantauan:",
+          topicResult.error?.message ?? monitoringResult.error?.message,
+        );
+        setDatabaseTopics([]);
+        setDatabaseMonitoredSlugs([]);
+        return;
+      }
+
+      // Ambil seluruh observasi secara berpaginasi agar agregat tidak terpotong
+      // oleh batas default jumlah baris PostgREST.
+      const observationRows: Array<{
+        topic_slug: string | null;
+        actor: string | null;
+        narrative: string | null;
+      }> = [];
+      for (let offset = 0; ; offset += 1000) {
+        const page = await db
+          .from("situasi_observations")
+          .select("topic_slug,actor,narrative")
+          .range(offset, offset + 999);
+
+        if (cancelled) return;
+        if (page.error) {
+          console.error(
+            "[Situasi] Gagal memuat observasi untuk agregat topik:",
+            page.error.message,
+          );
+          setDatabaseTopics([]);
+          setDatabaseMonitoredSlugs([]);
+          return;
+        }
+
+        observationRows.push(...(page.data ?? []));
+        if ((page.data ?? []).length < 1000) break;
+      }
+
+      setDatabaseMonitoredSlugs(
+        (monitoringResult.data ?? [])
+          .map((row) => row.finding_slug)
+          .filter((slug): slug is string => typeof slug === "string" && slug.length > 0),
+      );
+
+      const aggregates = new Map<
+        string,
+        { count: number; actors: Set<string>; narratives: Set<string> }
+      >();
+
+      for (const observation of observationRows) {
+        const slug = observation.topic_slug;
+        if (!slug) continue;
+
+        const aggregate = aggregates.get(slug) ?? {
+          count: 0,
+          actors: new Set<string>(),
+          narratives: new Set<string>(),
+        };
+        aggregate.count += 1;
+        if (observation.actor?.trim()) aggregate.actors.add(observation.actor.trim());
+        if (observation.narrative?.trim()) aggregate.narratives.add(observation.narrative.trim());
+        aggregates.set(slug, aggregate);
+      }
+
+      const formatCount = (value: number) =>
+        new Intl.NumberFormat("id-ID").format(value);
+
+      setDatabaseTopics(
+        (topicResult.data ?? []).map((row) => {
+          const metadata =
+            row.metadata && typeof row.metadata === "object"
+              ? row.metadata
+              : {};
+          const aggregate = aggregates.get(row.slug) ?? {
+            count: 0,
+            actors: new Set<string>(),
+            narratives: new Set<string>(),
+          };
+          const createdAt = row.created_at ? new Date(row.created_at) : null;
+
+          return {
+            slug: row.slug,
+            name: row.name,
+            source: "Topik Pantauan" as const,
+            status: aggregate.count > 0 ? row.status ?? "Dipantau" : "Belum ada observasi",
+            volume: formatCount(aggregate.count),
+            actors: formatCount(aggregate.actors.size),
+            narratives: formatCount(aggregate.narratives.size),
+            since:
+              metadata.since ??
+              (createdAt && !Number.isNaN(createdAt.getTime())
+                ? createdAt.toLocaleDateString("id-ID", { timeZone: "Asia/Jakarta" })
+                : "—"),
+            description: row.description ?? "",
+            platforms: row.platforms ?? [],
+            regionScope: row.region_scope ?? "—",
+            keywords: row.keywords ?? [],
+            createdBy: metadata.createdBy ?? undefined,
+          };
+        }),
+      );
+    }
+
+    void loadDatabaseTopics();
+    const channel = db
+      .channel("situasi-topics-live")
+      .on("postgres_changes", { event: "*", schema: "public", table: "situasi_topics" }, () => {
+        void loadDatabaseTopics();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "situasi_observations" }, () => {
+        void loadDatabaseTopics();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "situasi_topic_monitoring" }, () => {
+        void loadDatabaseTopics();
+      })
+      .subscribe();
+
+    return () => {
+      cancelled = true;
+      void db.removeChannel(channel);
+    };
+  }, []);
 
   const topics = useMemo<SituationEntry[]>(() => {
     const monitoredSystemFindings = databaseFindings
-      .filter((item) => monitoredSlugs.includes(item.slug))
+      .filter((item) => databaseMonitoredSlugs.includes(item.slug))
       .map((item) => ({
         ...item,
         status: "Dipantau",
       }));
 
-    return [
-      ...monitoredTopics,
-      ...monitoredSystemFindings,
-      ...createdTopics,
-    ];
-  }, [monitoredSlugs, createdTopics, databaseFindings]);
+    return [...databaseTopics, ...monitoredSystemFindings];
+  }, [databaseMonitoredSlugs, databaseTopics, databaseFindings]);
 
   const monitorFinding = useCallback(
     (slug: string) => {
@@ -272,22 +384,15 @@ export function SituationProvider({
         return;
       }
 
-      setMonitoredSlugs((current) => {
-        const currentSlugs = Array.isArray(current)
-          ? current
-          : [];
-
-        if (currentSlugs.includes(slug)) {
-          return currentSlugs;
-        }
-
-        return [...currentSlugs, slug];
+      // Tabel relasional menjadi sumber utama status pantauan.
+      void syncMonitoringToDatabase(slug).then((saved) => {
+        if (!saved) return;
+        setDatabaseMonitoredSlugs((current) =>
+          current.includes(slug) ? current : [...current, slug],
+        );
       });
-
-      // Sinkronkan status pantauan ke tabel relasional.
-      void syncMonitoringToDatabase(slug);
     },
-    [setMonitoredSlugs, databaseFindings],
+    [databaseFindings],
   );
 
   const addTopic = useCallback(
@@ -320,19 +425,16 @@ export function SituationProvider({
         createdBy: "Dimas Pratama",
       };
 
-      // Pertahankan penyimpanan utama melalui app_state.
-      setCreatedTopics((current) => {
-        const currentTopics = Array.isArray(current)
-          ? current
-          : [];
-
-        return [newTopic, ...currentTopics];
+      // Tabel relasional menjadi sumber utama topik pantauan.
+      void syncTopicToDatabase(newTopic).then((saved) => {
+        if (!saved) return;
+        setDatabaseTopics((current) => [
+          newTopic,
+          ...current.filter((item) => item.slug !== newTopic.slug),
+        ]);
       });
-
-      // Sinkronkan salinan topik ke tabel relasional.
-      void syncTopicToDatabase(newTopic);
     },
-    [setCreatedTopics],
+    [setDatabaseTopics],
   );
 
   const value = useMemo<SituationContextValue>(

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ChevronRight, Sparkles } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -12,8 +12,24 @@ import { Panel, RiskLabel, SummaryBlock } from "@/features/situasi/components";
 import { buildBahanTanggapan, type BahanTanggapan } from "@/features/strategi/bahan";
 import { BahanTanggapanPanel, StatusBadge } from "@/features/strategi/components";
 import { approachPlatforms, useStrategies } from "@/features/strategi/context";
-import { channelRoles, getActionPlan, getChannelApproach, getStrategyContext, insights, scenarios, sources, studyFacts, type ChannelApproach } from "@/features/strategi/data";
+import { channelRoles, getActionPlan, getChannelApproach, getStrategyContext, scenarios, type ChannelApproach } from "@/features/strategi/data";
 import { cn } from "@/lib/utils";
+import { supabase } from "@/integrations/supabase/client";
+
+type StrategyObservation = {
+  id: string;
+  actor: string | null;
+  platform: string | null;
+  content: string | null;
+  narrative: string | null;
+  sentiment: string | null;
+  region: string | null;
+  observed_at: string;
+  source_url: string | null;
+  metadata: Record<string, unknown> | null;
+};
+
+const db = supabase as any;
 
 export const Route = createFileRoute("/_authenticated/strategi/$slug")({
   head: () => ({ meta: [
@@ -36,28 +52,130 @@ function StrategyDetail() {
   const [editing, setEditing] = useState(false);
   const [objective, setObjective] = useState(strategy?.objective ?? "");
   const [tab, setTab] = useState("ringkasan");
+  const [observations, setObservations] = useState<StrategyObservation[]>([]);
+  const [observationsLoading, setObservationsLoading] = useState(false);
+  const [observationsError, setObservationsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!strategy?.situationSlug) {
+      setObservations([]);
+      setObservationsError(null);
+      setObservationsLoading(false);
+      return () => { active = false; };
+    }
+
+    setObservations([]);
+    setObservationsLoading(true);
+    setObservationsError(null);
+    void db
+      .from("situasi_observations")
+      .select("id,actor,platform,content,narrative,sentiment,region,observed_at,source_url,metadata")
+      .eq("topic_slug", strategy.situationSlug)
+      .order("observed_at", { ascending: false })
+      .limit(100)
+      .then(({ data, error }: { data: StrategyObservation[] | null; error: { message: string } | null }) => {
+        if (!active) return;
+        if (error) {
+          setObservations([]);
+          setObservationsError(error.message);
+        } else {
+          setObservations(data ?? []);
+        }
+        setObservationsLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [strategy?.situationSlug]);
+
   if (!strategy) throw notFound();
   const situation = [...topics, ...findings].find((s) => s.slug === strategy.situationSlug);
   const ctx = getStrategyContext(strategy, situation);
   const recommended = getChannelApproach(ctx.platforms);
   const approach: ChannelApproach = strategy.approach ?? recommended;
   const tasks = getActionPlan(approachPlatforms(approach, ctx.platforms));
+  const observedPlatforms = [...new Set(observations.map((item) => item.platform).filter((value): value is string => Boolean(value)))];
+  const observedRegions = [...new Set(observations.map((item) => item.region).filter((value): value is string => Boolean(value)))];
+  const identifiedActors = new Set(observations.map((item) => item.actor?.trim()).filter((value): value is string => Boolean(value)));
+  const sentimentCounts = observations.reduce<Record<string, number>>((counts, item) => {
+    const value = item.sentiment?.trim();
+    if (value) counts[value] = (counts[value] ?? 0) + 1;
+    return counts;
+  }, {});
+  const sentimentSummary = Object.entries(sentimentCounts).length
+    ? Object.entries(sentimentCounts).map(([name, count]) => name + ": " + count).join(", ")
+    : "Belum tersedia";
+  const narrativeCounts = observations.reduce<Map<string, number>>((counts, item) => {
+    const value = item.narrative?.trim();
+    if (value) counts.set(value, (counts.get(value) ?? 0) + 1);
+    return counts;
+  }, new Map());
+  const monitoredNarratives = [...narrativeCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([narrative, count]) => narrative + " (" + count + " observasi)");
+  const sourceRows = observations.map((item) => {
+    const metadata = item.metadata ?? {};
+    let sourceName = "Sumber tidak dicantumkan";
+    if (typeof metadata.source_name === "string") {
+      sourceName = metadata.source_name;
+    } else if (item.source_url) {
+      try {
+        sourceName = new URL(item.source_url).hostname;
+      } catch {
+        sourceName = "Sumber eksternal";
+      }
+    }
+    return {
+      id: item.id,
+      statement: item.narrative || item.content || "Konten observasi tidak tersedia",
+      source: sourceName,
+      platform: item.platform || "Tidak diketahui",
+      time: item.observed_at ? new Date(item.observed_at).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) : "—",
+      status: "Belum diverifikasi",
+      url: item.source_url,
+    };
+  });
+  const studyFacts: Record<string, string[]> = {
+    observed: monitoredNarratives,
+    verification: observations.length
+      ? [observations.length + " observasi dimuat. Status verifikasi independen tidak tersedia pada tabel sumber; seluruhnya ditampilkan sebagai belum diverifikasi."]
+      : ["Belum ada observasi untuk strategi ini."],
+  };
+  const studyFactLabels: Record<string, string> = { observed: "Narasi Terpantau", verification: "Status Verifikasi" };
+  const studyFactColors: Record<string, string> = { observed: "text-chart-3", verification: "text-muted-foreground" };
+  const studyFactCategories = Object.entries(studyFacts)
+    .filter((entry): entry is [string, string[]] => Array.isArray(entry[1]) && entry[1].length > 0)
+    .map(([key, items]) => [studyFactLabels[key] ?? key, items, studyFactColors[key] ?? "text-muted-foreground"] as [string, string[], string]);
+  const insights = observations.length
+    ? [
+        { title: "Basis Observasi", copy: observations.length + " observasi terbaru dimuat dari Supabase untuk topik ini." },
+        { title: "Cakupan Sumber", copy: "Platform teridentifikasi: " + (observedPlatforms.join(", ") || "belum tersedia") + ". Wilayah: " + (observedRegions.join(", ") || "belum teridentifikasi") + "." },
+        { title: "Batas Interpretasi", copy: "Data saat ini belum menyediakan pembanding periode untuk menghitung pertumbuhan maupun status verifikasi independen." },
+      ]
+    : [{ title: "Data Belum Tersedia", copy: "Belum ada observasi yang dapat digunakan untuk menyusun insight berbasis data." }];
+  const contextSummary = observations.length
+    ? "Terdapat " + observations.length + " observasi terbaru untuk " + (strategy.situationName ?? strategy.title) + ". Data ini menggambarkan item yang dikumpulkan, bukan bukti bahwa setiap klaim di dalamnya benar."
+    : observationsLoading ? "Memuat observasi dari Supabase…" : "Belum ada observasi yang tersedia untuk topik ini. Angka tren dan klaim tidak ditampilkan tanpa bukti.";
+  const contextHighlights = [
+    "Observasi dimuat: " + observations.length + ".",
+    "Platform: " + (observedPlatforms.join(", ") || "Belum tersedia") + ".",
+    "Wilayah pada metadata observasi: " + (observedRegions.join(", ") || "Belum teridentifikasi") + ".",
+    "Pertumbuhan tidak dihitung tanpa data pembanding periode.",
+  ];
   const bahanInput = useMemo(() => ({
     title: strategy.situationName ?? strategy.title,
-    narrative: ctx.narrative,
+    narrative: monitoredNarratives[0]?.split(" (")[0] ?? "narasi belum tersedia",
     growth: ctx.growth,
-    regions: ctx.regions,
-    verifiedFacts: studyFacts.verified,
-    unverifiedFacts: studyFacts.unverified,
-    sources,
-  }), [strategy.situationName, strategy.title, ctx.narrative, ctx.growth, ctx.regions]);
+    regions: observedRegions.join(", ") || ctx.regions,
+    verifiedFacts: [],
+    unverifiedFacts: monitoredNarratives,
+    sources: sourceRows,
+  }), [strategy.situationName, strategy.title, ctx.growth, ctx.regions, observations]);
   const [bahan, setBahan] = useState<BahanTanggapan>(() => buildBahanTanggapan(bahanInput));
-  // Kajian & Sumber: render seluruh kategori yang tersedia pada data (termasuk kategori baru seperti Data Internal / Laporan Lapangan jika ditambahkan ke data.ts).
-  const studyFactLabels: Record<string, string> = { verified: "Fakta Terverifikasi", claims: "Klaim yang Berkembang", unverified: "Informasi Belum Terverifikasi", internal: "Data Internal / Laporan Lapangan" };
-  const studyFactColors: Record<string, string> = { verified: "text-chart-2", claims: "text-chart-3", unverified: "text-muted-foreground", internal: "text-primary" };
-  const studyFactCategories = Object.entries(studyFacts)
-    .filter((entry): entry is [string, string[]] => Array.isArray(entry[1]))
-    .map(([key, items]) => [studyFactLabels[key] ?? key, items, studyFactColors[key] ?? "text-muted-foreground"] as [string, string[], string]);
+  useEffect(() => {
+    setBahan(buildBahanTanggapan(bahanInput));
+  }, [bahanInput]);
 
   return (
     <div className="mx-auto w-full max-w-[1500px] px-4 py-6 md:px-8 md:py-8">
@@ -87,12 +205,12 @@ function StrategyDetail() {
           <section className="rounded-lg border border-border bg-card p-4">
             <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold">Konteks Situasi</h2>{strategy.situationSlug && <Button asChild variant="outline" size="sm"><Link to="/situasi/$slug" params={{ slug: strategy.situationSlug }}>Lihat Data Situasi</Link></Button>}</div>
             <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              {[["Sumber", ctx.source], ["Level Risiko", ctx.risk], ["Pertumbuhan", ctx.growth], ["Platform Dominan", ctx.platforms.join(", ")], ["Wilayah Prioritas", ctx.regions], ["Sentimen", ctx.sentiment], ["Narasi Dominan", ctx.narrative], ["Aktor Baru", ctx.newActors]].map(([l, v]) => (
+              {[["Sumber", ctx.source], ["Level Risiko", ctx.risk], ["Pertumbuhan", ctx.growth], ["Platform Observasi", observedPlatforms.join(", ") || "Belum tersedia"], ["Wilayah Observasi", observedRegions.join(", ") || "Belum teridentifikasi"], ["Sentimen Tercatat", sentimentSummary], ["Narasi Terpantau", monitoredNarratives[0] ?? "Belum tersedia"], ["Aktor Teridentifikasi", identifiedActors.size ? String(identifiedActors.size) : "Belum tersedia"]].map(([l, v]) => (
                 <div key={l}><dt className="text-[10px] uppercase text-muted-foreground">{l}</dt><dd className="mt-1 text-sm font-medium">{l === "Level Risiko" && ["Tinggi", "Sedang", "Rendah"].includes(v ?? "") ? <RiskLabel value={v ?? ""} /> : v}</dd></div>
               ))}
             </dl>
           </section>
-          <SummaryBlock title="Ringkasan Konteks" copy={ctx.summary} highlights={ctx.highlights} />
+          <SummaryBlock title="Ringkasan Konteks" copy={contextSummary} highlights={contextHighlights} />
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel title="Tujuan Strategi" action={<Button variant="ghost" size="sm" onClick={() => { if (editing) updateStrategy(strategy.slug, { objective }); setEditing(!editing); }}>{editing ? "Simpan" : "Edit"}</Button>}>
               {editing ? <Textarea aria-label="Tujuan strategi" value={objective} onChange={(e) => setObjective(e.target.value)} /> : <p className="text-sm leading-6">{strategy.objective}</p>}
@@ -102,16 +220,16 @@ function StrategyDetail() {
         </TabsContent>
 
         <TabsContent value="kajian" className="mt-5 space-y-4">
-          <Panel title="Ringkasan Kajian"><p className="text-sm leading-6 text-muted-foreground">Peningkatan percakapan terutama dipicu oleh perluasan agenda aksi dan informasi situasi lapangan. Percakapan sosial berkembang lebih cepat daripada pemberitaan, sementara klarifikasi resmi belum mengimbangi laju informasi yang belum terverifikasi.</p></Panel>
+          <Panel title="Ringkasan Kajian"><p className="text-sm leading-6 text-muted-foreground">{contextSummary}</p>{observationsError && <p className="mt-2 text-xs text-destructive">Gagal memuat observasi: {observationsError}</p>}{observationsLoading && <p className="mt-2 text-xs text-muted-foreground">Memuat data observasi…</p>}</Panel>
           <div className="grid gap-4 lg:grid-cols-3">
             {studyFactCategories.map(([t, items, c]) => (
               <Panel key={t} title={t}><ul className="space-y-2">{items.map((i) => <li key={i} className="flex gap-2 text-xs leading-5"><span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full bg-current", c)} />{i}</li>)}</ul></Panel>
             ))}
           </div>
           <p className="text-[11px] text-muted-foreground">Klaim tidak dinyatakan benar atau salah tanpa sumber yang cukup.</p>
-          <Panel title="Sumber Pendukung" description="Setiap pernyataan penting dapat ditelusuri ke sumbernya.">
+          <Panel title="Sumber Pendukung" description="Daftar diambil dari observasi Supabase; tautan sumber ditampilkan apa adanya dan belum diverifikasi independen.">
             <Table><TableHeader><TableRow><TableHead>Pernyataan</TableHead><TableHead>Sumber</TableHead><TableHead>Platform</TableHead><TableHead>Waktu</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
-              <TableBody>{sources.map((s) => <TableRow key={s.statement}><TableCell className="font-medium">{s.statement}</TableCell><TableCell>{s.source}</TableCell><TableCell>{s.platform}</TableCell><TableCell>{s.time}</TableCell><TableCell><span className={cn("text-xs", s.status === "Terverifikasi" ? "text-chart-2" : "text-chart-3")}>{s.status}</span></TableCell></TableRow>)}</TableBody></Table>
+              <TableBody>{sourceRows.length ? sourceRows.map((s) => <TableRow key={s.id}><TableCell className="font-medium">{s.statement}</TableCell><TableCell>{s.url ? <a href={s.url} target="_blank" rel="noreferrer" className="underline underline-offset-2">{s.source}</a> : s.source}</TableCell><TableCell>{s.platform}</TableCell><TableCell>{s.time}</TableCell><TableCell><span className="text-xs text-chart-3">{s.status}</span></TableCell></TableRow>) : <TableRow><TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">Belum ada sumber observasi yang dapat ditampilkan.</TableCell></TableRow>}</TableBody></Table>
           </Panel>
           <Panel title="Insight Strategis"><div className="grid gap-3 md:grid-cols-2">{insights.map((i, n) => <div key={i.title} className="rounded-md border border-border p-3"><p className="text-xs font-semibold">{n + 1}. {i.title}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{i.copy}</p></div>)}</div></Panel>
         </TabsContent>
@@ -149,7 +267,7 @@ function StrategyDetail() {
             <p className="text-sm leading-6">Berdasarkan pola penyebaran saat ini, pendekatan <strong>{approach}</strong> {approach === recommended ? "direkomendasikan" : "dipilih"}. News digunakan sebagai sumber informasi lengkap dan terverifikasi, sementara kanal sosial memperluas distribusi dengan pesan yang konsisten.</p>
             <dl className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">{[["Target Utama", strategy.audience || "Publik umum di wilayah prioritas"], ["Wilayah", ctx.regions], ["Kanal Prioritas", ctx.platforms.join(", ")], ["Kanal Pendukung", "Instagram, Threads"], ["Pesan Utama", "Informasi faktual dan perkembangan situasi terkini"]].map(([l, v]) => <div key={l}><dt className="text-[10px] uppercase text-muted-foreground">{l}</dt><dd className="mt-1 text-xs font-medium">{v}</dd></div>)}</dl>
           </Panel>
-          <Panel title="Action Plan" description="Task diturunkan dari data situasi dan pendekatan terpilih.">
+          <Panel title="Action Plan" description="Task merupakan rencana kerja berdasarkan kanal yang dipilih, bukan angka hasil pemantauan.">
             <div className="grid gap-3 md:grid-cols-2">
               {tasks.map((t) => (
                 <div key={t.id} className="rounded-md border border-border p-3">

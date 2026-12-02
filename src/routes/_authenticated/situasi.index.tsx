@@ -72,7 +72,7 @@ function FindingCard({ item, ews, monitored, onMonitor }: { item: SituationEntry
 function TopicCard({ item }: { item: SituationEntry }) {
   const fromSystem = item.source === "Temuan Sistem";
   return <article className="flex h-full flex-col rounded-lg border border-border bg-card p-5">
-    <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] text-muted-foreground">{fromSystem ? "Sumber: Temuan Sistem" : `Dipantau sejak ${item.since}`}</p><h3 className="mt-2 text-base font-semibold">{item.name}</h3></div><span className={cn("rounded-sm px-2 py-1 text-[10px] font-semibold", item.status === "Perlu Perhatian" ? "bg-destructive/15 text-destructive" : item.status === "Meningkat" ? "bg-chart-3/15 text-chart-3" : "bg-chart-2/15 text-chart-2")}>{item.status}</span></div>
+    <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] text-muted-foreground">{fromSystem ? "Sumber: Temuan Sistem" : `Dipantau sejak ${item.since}`}</p><h3 className="mt-2 text-base font-semibold">{item.name}</h3></div><span className={cn("rounded-sm px-2 py-1 text-[10px] font-semibold", item.status === "Perlu Perhatian" ? "bg-destructive/15 text-destructive" : item.status === "Meningkat" ? "bg-chart-3/15 text-chart-3" : item.status === "Belum ada observasi" ? "bg-muted text-muted-foreground" : "bg-chart-2/15 text-chart-2")}>{item.status}</span></div>
     <p className="mt-3 text-xs leading-5 text-muted-foreground">{item.description}</p>
     <dl className="mt-5 grid grid-cols-3 gap-3 border-y border-border py-4 text-xs"><div><dt className="text-muted-foreground">Konten</dt><dd className="mt-1 font-semibold">{item.volume}</dd></div><div><dt className="text-muted-foreground">Aktor</dt><dd className="mt-1 font-semibold">{item.actors}</dd></div><div><dt className="text-muted-foreground">Narasi</dt><dd className="mt-1 font-semibold">{item.narratives}</dd></div></dl>
     <Button asChild variant="outline" size="sm" className="mt-5 self-start"><Link to="/situasi/$slug" params={{ slug: item.slug }}>Lihat Situasi<ArrowRight /></Link></Button>
@@ -84,15 +84,15 @@ function SituationCatalogue() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(["X", "TikTok", "News"]);
   const [ewsRows, setEwsRows] = useState<EwsRow[]>([]);
-  const [newFindings24h, setNewFindings24h] = useState(0);
+  const [newObservations24h, setNewObservations24h] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     async function loadEws() {
       const [ewsResult, recentResult] = await Promise.all([
         db.from("situasi_ews").select("slug,level,first_detected_at,triggers,handling_status,pic,reason,risk_score,data_quality,evidence_count,last_observed_at"),
-        db.from("situasi_system_findings").select("slug", { count: "exact", head: true })
-          .gte("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()),
+        db.from("situasi_observations").select("id", { count: "exact", head: true })
+          .gte("observed_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()),
       ]);
       if (cancelled) return;
       if (ewsResult.error) {
@@ -102,9 +102,9 @@ function SituationCatalogue() {
         setEwsRows((ewsResult.data ?? []) as EwsRow[]);
       }
       if (recentResult.error) {
-        console.error("[Situasi] Gagal menghitung temuan baru:", recentResult.error.message);
+        console.error("[Situasi] Gagal menghitung observasi baru:", recentResult.error.message);
       } else {
-        setNewFindings24h(recentResult.count ?? 0);
+        setNewObservations24h(recentResult.count ?? 0);
       }
     }
     void loadEws();
@@ -112,6 +112,7 @@ function SituationCatalogue() {
       .channel("situasi-ews-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "situasi_ews" }, () => { void loadEws(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "situasi_system_findings" }, () => { void loadEws(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "situasi_observations" }, () => { void loadEws(); })
       .subscribe();
     return () => {
       cancelled = true;
@@ -138,7 +139,7 @@ function SituationCatalogue() {
           { value: String(findings.length), label: "Temuan Tersimpan" },
           { value: String(findings.filter((item) => item.dataQuality === "sufficient" && (item.risk === "Tinggi" || item.risk === "Kritis")).length), label: "Risiko Tinggi" },
           { value: String(ewsRows.filter((item) => item.data_quality === "sufficient" && (item.level === "Tinggi" || item.level === "Kritis") && item.handling_status !== "Selesai").length), label: "Early Warning Aktif" },
-          { value: String(newFindings24h), label: "Temuan Baru 24 Jam" },
+          { value: String(newObservations24h), label: "Observasi Baru 24 Jam" },
         ]} />
         <div className="mt-4 grid gap-4 lg:grid-cols-2">{findings.map((item) => <FindingCard key={item.slug} item={item} ews={ewsRows.find((row) => row.slug === item.slug)} monitored={topics.some((topic) => topic.slug === item.slug)} onMonitor={() => monitorFinding(item.slug)} />)}</div>
         {!findings.length && <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">Belum ada temuan sistem tersimpan di database.</div>}

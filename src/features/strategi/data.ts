@@ -1,4 +1,4 @@
-import { getRiskProfile, type SituationEntry } from "@/features/situasi/data";
+import type { SituationEntry } from "@/features/situasi/data";
 
 export type StrategyStatus = "Draf" | "Dalam Penyusunan" | "Siap Dilaksanakan" | "Diteruskan ke Aksi";
 export type ChannelApproach = "News-led" | "Social-led" | "Integrated";
@@ -73,25 +73,24 @@ export function getActionPlan(platforms: string[]): StrategyTask[] {
 }
 
 export function getStrategyContext(strategy: Strategy, situation?: SituationEntry) {
-  const profile = situation ? getRiskProfile(situation) : undefined;
   const platforms = strategy.platforms;
   return {
     source: situation?.source ?? "Input Manual",
     risk: situation?.risk ?? (situation ? situation.status : "Belum dinilai"),
-    // Growth is not inferred from a single observation snapshot. It needs a comparable time window.
+    // Growth and sentiment require comparable observations; do not infer them from risk labels.
     growth: situation?.growth ?? "Belum tersedia",
     platforms,
     regions: strategy.region ?? situation?.regionScope ?? "Belum tersedia",
-    sentiment: profile ? `${profile.negativeSentiment} Negatif` : "Belum tersedia",
-    narrative: situation?.dominantNarrative ?? profile?.drivingNarrative ?? "Belum tersedia",
-    newActors: profile?.newActors ?? "Belum tersedia",
+    sentiment: "Belum tersedia",
+    narrative: situation?.dominantNarrative ?? "Belum tersedia",
+    newActors: "Belum tersedia",
     summary: situation
-      ? `${situation.description} Angka pertumbuhan, aktor, dan sentimen hanya ditampilkan jika tersedia dari sumber data yang memadai.`
+      ? situation.description
       : strategy.context ?? "Konteks dimasukkan secara manual oleh pengguna.",
     highlights: [
-      `Kanal rencana: ${platforms.join(", ") || "Belum ditentukan"}.`,
-      `Wilayah rencana: ${strategy.region ?? situation?.regionScope ?? "Belum tersedia"}.`,
-      "Angka tren tidak disimpulkan tanpa data pembanding yang valid.",
+      "Kanal rencana: " + (platforms.join(", ") || "Belum ditentukan") + ".",
+      "Wilayah rencana: " + (strategy.region ?? situation?.regionScope ?? "Belum tersedia") + ".",
+      "Angka tren dan aktor tidak disimpulkan tanpa data pembanding yang valid.",
     ],
   };
 }

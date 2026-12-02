@@ -224,14 +224,11 @@ export function SituationProvider({
     let cancelled = false;
 
     async function loadDatabaseTopics() {
-      const [topicResult, observationResult, monitoringResult] = await Promise.all([
+      const [topicResult, monitoringResult] = await Promise.all([
         db
           .from("situasi_topics")
           .select("slug,name,status,description,platforms,region_scope,keywords,created_at,metadata")
           .order("created_at", { ascending: false }),
-        db
-          .from("situasi_observations")
-          .select("topic_slug,actor,narrative"),
         db
           .from("situasi_topic_monitoring")
           .select("finding_slug"),
@@ -239,16 +236,42 @@ export function SituationProvider({
 
       if (cancelled) return;
 
-      if (topicResult.error || observationResult.error || monitoringResult.error) {
+      if (topicResult.error || monitoringResult.error) {
         console.error(
-          "[Situasi] Gagal memuat topik atau agregat observasi:",
-          topicResult.error?.message ??
-            observationResult.error?.message ??
-            monitoringResult.error?.message,
+          "[Situasi] Gagal memuat topik atau status pantauan:",
+          topicResult.error?.message ?? monitoringResult.error?.message,
         );
         setDatabaseTopics([]);
         setDatabaseMonitoredSlugs([]);
         return;
+      }
+
+      // Ambil seluruh observasi secara berpaginasi agar agregat tidak terpotong
+      // oleh batas default jumlah baris PostgREST.
+      const observationRows: Array<{
+        topic_slug: string | null;
+        actor: string | null;
+        narrative: string | null;
+      }> = [];
+      for (let offset = 0; ; offset += 1000) {
+        const page = await db
+          .from("situasi_observations")
+          .select("topic_slug,actor,narrative")
+          .range(offset, offset + 999);
+
+        if (cancelled) return;
+        if (page.error) {
+          console.error(
+            "[Situasi] Gagal memuat observasi untuk agregat topik:",
+            page.error.message,
+          );
+          setDatabaseTopics([]);
+          setDatabaseMonitoredSlugs([]);
+          return;
+        }
+
+        observationRows.push(...(page.data ?? []));
+        if ((page.data ?? []).length < 1000) break;
       }
 
       setDatabaseMonitoredSlugs(
@@ -262,7 +285,7 @@ export function SituationProvider({
         { count: number; actors: Set<string>; narratives: Set<string> }
       >();
 
-      for (const observation of observationResult.data ?? []) {
+      for (const observation of observationRows) {
         const slug = observation.topic_slug;
         if (!slug) continue;
 
@@ -297,7 +320,7 @@ export function SituationProvider({
             slug: row.slug,
             name: row.name,
             source: "Topik Pantauan" as const,
-            status: row.status ?? "Baru",
+            status: aggregate.count > 0 ? row.status ?? "Dipantau" : "Belum ada observasi",
             volume: formatCount(aggregate.count),
             actors: formatCount(aggregate.actors.size),
             narratives: formatCount(aggregate.narratives.size),

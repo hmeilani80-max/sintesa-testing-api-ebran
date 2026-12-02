@@ -84,15 +84,15 @@ function SituationCatalogue() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(["X", "TikTok", "News"]);
   const [ewsRows, setEwsRows] = useState<EwsRow[]>([]);
-  const [newFindings24h, setNewFindings24h] = useState(0);
+  const [newObservations24h, setNewObservations24h] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     async function loadEws() {
       const [ewsResult, recentResult] = await Promise.all([
         db.from("situasi_ews").select("slug,level,first_detected_at,triggers,handling_status,pic,reason,risk_score,data_quality,evidence_count,last_observed_at"),
-        db.from("situasi_system_findings").select("slug", { count: "exact", head: true })
-          .gte("created_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()),
+        db.from("situasi_observations").select("id", { count: "exact", head: true })
+          .gte("observed_at", new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()),
       ]);
       if (cancelled) return;
       if (ewsResult.error) {
@@ -102,9 +102,9 @@ function SituationCatalogue() {
         setEwsRows((ewsResult.data ?? []) as EwsRow[]);
       }
       if (recentResult.error) {
-        console.error("[Situasi] Gagal menghitung temuan baru:", recentResult.error.message);
+        console.error("[Situasi] Gagal menghitung observasi baru:", recentResult.error.message);
       } else {
-        setNewFindings24h(recentResult.count ?? 0);
+        setNewObservations24h(recentResult.count ?? 0);
       }
     }
     void loadEws();
@@ -112,6 +112,7 @@ function SituationCatalogue() {
       .channel("situasi-ews-live")
       .on("postgres_changes", { event: "*", schema: "public", table: "situasi_ews" }, () => { void loadEws(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "situasi_system_findings" }, () => { void loadEws(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "situasi_observations" }, () => { void loadEws(); })
       .subscribe();
     return () => {
       cancelled = true;
@@ -138,7 +139,7 @@ function SituationCatalogue() {
           { value: String(findings.length), label: "Temuan Tersimpan" },
           { value: String(findings.filter((item) => item.dataQuality === "sufficient" && (item.risk === "Tinggi" || item.risk === "Kritis")).length), label: "Risiko Tinggi" },
           { value: String(ewsRows.filter((item) => item.data_quality === "sufficient" && (item.level === "Tinggi" || item.level === "Kritis") && item.handling_status !== "Selesai").length), label: "Early Warning Aktif" },
-          { value: String(newFindings24h), label: "Temuan Baru 24 Jam" },
+          { value: String(newObservations24h), label: "Observasi Baru 24 Jam" },
         ]} />
         <div className="mt-4 grid gap-4 lg:grid-cols-2">{findings.map((item) => <FindingCard key={item.slug} item={item} ews={ewsRows.find((row) => row.slug === item.slug)} monitored={topics.some((topic) => topic.slug === item.slug)} onMonitor={() => monitorFinding(item.slug)} />)}</div>
         {!findings.length && <div className="rounded-lg border border-dashed border-border p-8 text-center text-sm text-muted-foreground">Belum ada temuan sistem tersimpan di database.</div>}

@@ -39,7 +39,7 @@ export const BELUM_DITETAPKAN_SPOKESPERSON: JuruBicara = {
  * dengan data sumber yang sama.
  */
 export function buildBahanTanggapan(input: BahanInput): BahanTanggapan {
-  const verified = input.verifiedFacts[0] ?? "data pemantauan terverifikasi";
+  const verified = input.verifiedFacts[0] ?? "belum ada fakta yang terverifikasi secara independen";
   const pesan: PesanTanggapan[] = [
     { kind: "Utama", text: `Pemerintah memantau perkembangan ${input.title} secara berkelanjutan dan memastikan informasi yang disampaikan kepada publik berbasis data terverifikasi.` },
     { kind: "Klarifikasi", text: `Sejumlah informasi terkait ${input.narrative.toLowerCase()} belum dapat dikonfirmasi kebenarannya. Masyarakat diimbau merujuk pada sumber resmi sebelum menyebarluaskan informasi.` },
@@ -47,7 +47,7 @@ export function buildBahanTanggapan(input: BahanInput): BahanTanggapan {
   ];
 
   const talkingPoints = [
-    `Volume percakapan terkait ${input.title} tercatat ${input.growth} berdasarkan pemantauan SINTESA.`,
+    `Data pertumbuhan percakapan: ${input.growth} (belum dihitung tanpa data pembanding periode).`,
     `Narasi dominan saat ini: "${input.narrative}".`,
     `${verified}.`,
     `Informasi yang belum terverifikasi agar tidak disebarluaskan sebelum ada klarifikasi resmi.`,

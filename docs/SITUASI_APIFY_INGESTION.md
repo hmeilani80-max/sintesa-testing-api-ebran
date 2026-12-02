@@ -1,11 +1,9 @@
 # Situasi Apify Ingestion
 
-## Current rollout: Google News pilot only
-The deployed Edge Function and GitHub Actions workflow are deliberately restricted to `news` / `mastertools/google-news-scraper`. Social and government Actors may remain in the server-side secret, but this workflow will not start them. Every request must explicitly send:
-```json
-{"category":"news","actorId":"mastertools/google-news-scraper"}
-```
-The first pilot caps the Google News search at 10 queries and 10 articles per query, uses the Indonesia edition (`country: ID`, `language: id`), limits the period to one day, sorts newest first, resolves publisher URLs, and disables full-article extraction. The Actor run also has the existing USD 0.50 Apify charge ceiling. This is a controlled validation run, not yet full 38-province coverage. Expand provincial query coverage only after the first run is confirmed in Supabase and Menu Situasi.
+## Current rollout: scheduled Google News collection
+The deployed Edge Function and GitHub Actions workflow are restricted to `news` / `mastertools/google-news-scraper`; social and government Actors are not started. GitHub Actions invokes the collector every 3 hours and supports manual dispatch. Each scheduled run generates 234 Google News search feeds: six approved monitoring categories × (Indonesia national + 38 provinces). The six category slugs are `dinamika-politik-pemerintahan`, `ekonomi-stabilitas-harga`, `ketenagakerjaan-hubungan-industrial`, `kesehatan-publik-wabah`, `keamanan-konflik-sosial`, and `infrastruktur-transportasi`.
+
+Each feed is built from the category name and its configured keywords, grouped with Google News `OR` operators. To keep the expected collection within the existing USD 0.50 per-run charge ceiling, the Actor is limited to one article per feed (up to 234 results before deduplication), the Indonesia edition (`country: ID`, `language: id`), a one-day period, newest-first sorting, real publisher URLs, and no full-article extraction. The ingestion limit is 500 rows. This is broad geographic/category coverage with intentionally shallow per-feed sampling; it does not guarantee every relevant article is returned. Review observed item counts and Apify charges after scheduled runs before increasing per-feed depth or frequency.
 
 ## Scope
 This pipeline collects public web evidence for three configurable categories: news, social media, and government websites. It does not assume that any Actor exists or that an Actor's output schema is universal. Actor IDs and input payloads are supplied by the project owner through server-side secrets.
@@ -257,7 +255,7 @@ This pipeline collects public web evidence for three configurable categories: ne
 Add `SITUASI_APIFY_INGEST_SECRET` to repository Actions secrets with exactly the same value as the Supabase Edge Function secret.
 
 ## Data handling
-- The pipeline reads the existing `situasi_system_findings`; when `queryField` is configured it expands those topic names and up to two keywords into nationwide plus 38 province-specific queries. It matches only explicit existing finding names/keywords.
+- For Google News, the collector explicitly reads the six approved taxonomy slugs and expands each category name and up to eight configured keywords into one grouped query for Indonesia plus each of the 38 provinces (234 feeds per scheduled run). It matches only explicit existing finding names/keywords.
 - All normalized items are retained in `situasi_apify_items`, including unmatched items, for analyst review.
 - Only items with a valid source URL, a parseable published timestamp, and an existing topic match are promoted to `situasi_observations`.
 - Province/region fields are copied only when present in Actor output; the pipeline does not infer a location. The provided government Actor configuration seeds the national portal and 38 provincial government domains; review domain changes periodically.
@@ -266,7 +264,7 @@ Add `SITUASI_APIFY_INGEST_SECRET` to repository Actions secrets with exactly the
 - Runs are asynchronous. If an Actor is still running after 30 seconds, the next scheduled invocation polls its run ID and processes its dataset after it succeeds. Actor starts are serialized through a queue and guarded by the Apify account-wide active-run count; no more than five Actor runs are launched concurrently by this pipeline.
 
 ## Actor selection
-The current scheduled workflow executes only the Google News pilot described above. Do not add or enable another Actor until its input and output schemas, price, and a single test run have been verified. For later stages, choose Actors in Apify Store that you are licensed and permitted to use. Confirm their current input schema, output fields, platform terms, rate limits, and pricing before adding them to `APIFY_SITUASI_ACTORS`. For national and all-province coverage, include countrywide searches and province-specific search terms or official provincial URLs in each Actor's own input. Avoid private-account scraping, login bypass, or collection of sensitive personal data.
+The current scheduled workflow executes only the Google News collector described above. Do not add or enable another Actor until its input and output schemas, price, and a single test run have been verified. For later stages, choose Actors in Apify Store that you are licensed and permitted to use. Confirm their current input schema, output fields, platform terms, rate limits, and pricing before adding them to `APIFY_SITUASI_ACTORS`. For national and all-province coverage, include countrywide searches and province-specific search terms or official provincial URLs in each Actor's own input. Avoid private-account scraping, login bypass, or collection of sensitive personal data.
 
 ## Trigger and monitoring
 GitHub Actions runs every 3 hours and supports manual dispatch:

@@ -41,17 +41,17 @@ export const BELUM_DITETAPKAN_SPOKESPERSON: JuruBicara = {
 export function buildBahanTanggapan(input: BahanInput): BahanTanggapan {
   const verified = input.verifiedFacts[0] ?? "belum ada fakta yang terverifikasi secara independen";
   const pesan: PesanTanggapan[] = [
-    { kind: "Utama", text: `Pemerintah memantau perkembangan ${input.title} secara berkelanjutan dan memastikan informasi yang disampaikan kepada publik berbasis data terverifikasi.` },
-    { kind: "Klarifikasi", text: `Sejumlah informasi terkait ${input.narrative.toLowerCase()} belum dapat dikonfirmasi kebenarannya. Masyarakat diimbau merujuk pada sumber resmi sebelum menyebarluaskan informasi.` },
-    { kind: "Pendukung", text: `Koordinasi lintas instansi terus dilakukan untuk menjaga ketersediaan layanan dan keamanan publik di wilayah terdampak (${input.regions}).` },
+    { kind: "Utama", text: `Materi komunikasi mengenai ${input.title} perlu merujuk pada sumber yang dapat ditelusuri dan diverifikasi sebelum dipublikasikan.` },
+    { kind: "Klarifikasi", text: `Narasi "${input.narrative}" tercatat dalam observasi, tetapi belum diverifikasi secara independen. Hindari menyatakan benar atau salah sebelum tersedia konfirmasi dari sumber primer.` },
+    { kind: "Pendukung", text: `Cantumkan pembaruan resmi dan wilayah terdampak hanya setelah dikonfirmasi oleh instansi atau sumber berwenang. Wilayah target strategi (${input.regions}) tidak otomatis merupakan wilayah terdampak.` },
   ];
 
   const talkingPoints = [
     `Data pertumbuhan percakapan: ${input.growth} (belum dihitung tanpa data pembanding periode).`,
     `Narasi dominan saat ini: "${input.narrative}".`,
     `${verified}.`,
-    `Informasi yang belum terverifikasi agar tidak disebarluaskan sebelum ada klarifikasi resmi.`,
-    `Saluran resmi akan terus memperbarui informasi seiring perkembangan situasi.`,
+    `Jangan mengubah observasi atau klaim menjadi fakta sebelum verifikasi independen tersedia.`,
+    `Tambahkan tautan kanal resmi dan waktu pembaruan setelah sumber tersebut tersedia.`,
   ].slice(0, 5);
 
   const fakta: FaktaPendukung[] = input.sources.slice(0, 3).map((s, i) => ({
@@ -61,9 +61,9 @@ export function buildBahanTanggapan(input: BahanInput): BahanTanggapan {
   }));
 
   const faq: FaqItem[] = [
-    { question: `Apakah ${input.title} akan meluas ke wilayah lain?`, answer: `Belum ada data terverifikasi yang mengonfirmasi perluasan di luar ${input.regions}. Informasi akan diperbarui sesuai perkembangan.` },
-    { question: "Apakah informasi yang beredar di media sosial dapat dipastikan kebenarannya?", answer: "Sebagian informasi masih berstatus belum terverifikasi. Masyarakat diimbau merujuk kanal resmi untuk klarifikasi." },
-    { question: "Apa langkah yang sedang dilakukan pemerintah?", answer: "Koordinasi lintas instansi dan pemantauan situasi dilakukan secara berkelanjutan untuk memastikan layanan publik tetap berjalan." },
+    { question: `Apakah ${input.title} akan meluas ke wilayah lain?`, answer: `Perluasan belum dapat disimpulkan dari observasi yang tersedia. Wilayah target strategi (${input.regions}) bukan bukti persebaran aktual.` },
+    { question: "Apakah informasi yang beredar di media sosial dapat dipastikan kebenarannya?", answer: "Setiap item perlu diperiksa terhadap sumber primer atau konfirmasi resmi; data observasi saja tidak cukup untuk memastikan kebenarannya." },
+    { question: "Apa langkah yang sedang dilakukan pemerintah?", answer: "Langkah instansi terkait harus dikonfirmasi melalui pernyataan atau kanal resmi sebelum dicantumkan sebagai tindakan yang telah dilakukan." },
   ];
 
   return { pesan, talkingPoints, fakta, faq, juruBicara: { ...BELUM_DITETAPKAN_SPOKESPERSON } };

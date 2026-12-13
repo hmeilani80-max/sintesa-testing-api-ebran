@@ -32,7 +32,12 @@ jobs:
           src/features/aksi/luma.functions.ts
           src/features/aksi/social-ai.functions.ts
           src/features/aksi/context.tsx
+          src/features/aksi/data.ts
+          src/features/aksi/strategy-task-mapping.ts
+          src/features/aksi/strategy-task-mapping.test.ts
           src/features/aksi/prompt-templates.test.ts
+          src/features/strategi/context.tsx
+          src/features/strategi/repository.ts
           src/routes/_authenticated/aksi.produksi.index.tsx
           src/integrations/supabase/types.ts
           --rule 'prettier/prettier: off'

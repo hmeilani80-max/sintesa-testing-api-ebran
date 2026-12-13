@@ -37,7 +37,7 @@ The final chain must have one timestamped SQL migration per reconciled remote le
 - Recover exact table definitions, constraints, indexes, grants, RLS policies, functions, triggers, publications and required extensions from Git history plus read-only production catalog evidence.
 - Reconcile the existing 17 Supabase CLI migration files with the 24 remote ledger versions. Preserve the approved semantic exceptions for remote entries `20261010045225` and `20261126182638`; mark them as provenance exceptions, not historical originals.
 - Decide explicitly whether the 3 local-only migrations are deferred product changes or part of the future target schema. Do not silently include them in the clean-install baseline.
-- Compare the assembled local schema against the 39-table production contract and all non-table objects before enabling CI.
+- The complete 39-table semantic schema is now assembled in `docs/database/reconstruction/sintesa_39_table_clean_install_baseline.semantic.sql`, using live catalog evidence for all 22 Situasi and 17 non-Situasi tables. It remains a semantic reconstruction, not a recovered historical migration chain.
 
 ## CI harness
 
@@ -59,3 +59,10 @@ The gate is not a passing database test. It is a guard against accidentally runn
 - No production secrets, database URLs, or project credentials are present in CI.
 - `supabase test db` passes on the disposable database.
 - A schema-diff review shows no unexplained drift against the production catalog.
+
+
+## Semantic baseline verification path
+
+A separate workflow, `.github/workflows/database-semantic-baseline.yml`, starts a fresh local Supabase stack, applies the combined 39-table semantic SQL artifact directly with `psql`, then runs the pgTAP contract. This proves (when the workflow passes) that the catalog-derived schema can be applied to a clean Supabase database. It is deliberately separate from the migration-chain workflow below: it does not replay the 24 historical remote versions and does not authorize adding the readiness marker.
+
+The original `database-clean-install.yml` remains gated until one canonical timestamped migration chain or an approved squash/adoption plan replaces the mixed Drizzle/Supabase source streams. Do not confuse a passing semantic-baseline workflow with a passing migration-history clean install.

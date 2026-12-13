@@ -145,7 +145,7 @@ export function deriveTasks({ productions, campaigns, orders }: Sources): Task[]
       // Published URLs awaiting verification are tracked by the single verification task.
       if (ch.status === "Menunggu Verifikasi" || ch.status === "Tayang") continue;
       const wk = `wo:${o.id}:${ch.channel}`;
-      out.push({ id: wk, title: wp.title ?? `Publikasi NusaKanal ${ch.channel}`, source: "Distribusi News", kind: "Work Order Kanal", situation, pic: channelManager(ch.channel), support: ["Sari"],
+      out.push({ id: wk, title: `Publikasi NusaKanal ${ch.channel}`, source: "Distribusi News", kind: "Work Order Kanal", situation, pic: channelManager(ch.channel), support: [],
         due: null, priority: "Normal", base: workOrderStatus(ch.status), sourceStatus: ch.status,
         description: `Work order ${name} untuk kanal ${ch.channel}.${ch.url ? ` URL tayang: ${ch.url}` : ""}`, link: { to: "/aksi/distribusi-news/$id", params: { id: o.id } }, notes: [], activity: [] });
     }

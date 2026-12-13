@@ -60,6 +60,10 @@ export type Origin = Pick<
   | "strategyTitle"
   | "situationSlug"
   | "situationName"
+  | "strategyVersion"
+  | "handoffId"
+  | "sourceTaskIds"
+  | "sourceTaskTitles"
 >;
 
 type Value = {
@@ -473,7 +477,11 @@ export function AksiProvider({ children }: { children: ReactNode }) {
           return [];
         }
 
-        const items = buildItems(brief, types, origin, 21 + productions.length);
+        const availableTypes = origin.handoffId
+          ? types.filter((type) => !productions.some((item) => item.handoffId === origin.handoffId && item.type === type))
+          : types;
+        if (!availableTypes.length) return [];
+        const items = buildItems(brief, availableTypes, origin, 21 + productions.length);
         setProductions((cur) => [...items, ...cur]);
         audit(`${items.length} item Produksi dibuat dari ${origin.source === "Strategi" ? `Strategi “${origin.strategyTitle}”` : "brief manual"}`);
         for (const it of items) void runGeneration(it.id, undefined, it).catch(() => undefined);

@@ -63,17 +63,16 @@ function SituationSummary() {
   const situation = [...topics, ...findings].find((item) => item.slug === slug);
   if (!situation) throw notFound();
   const [filters, setFilters] = useState<ActiveFilter[]>([]);
-  const [trendRows, setTrendRows] = useState<any[]>([]);
-  const [actorRows, setActorRows] = useState<any[]>([]);
-  const [narrativeRows, setNarrativeRows] = useState<any[]>([]);
-  const [regionRows, setRegionRows] = useState<any[]>([]);
-  const [sentimentRows, setSentimentRows] = useState<any[]>([]);
+  const [trendRows, setTrendRows] = useState<{ date: string; fullDate: string; volume: number }[]>([]);
+  const [actorRows, setActorRows] = useState<{ name: string; category: string; platform: string; interactions: number; reach: string; influence: string; cluster: string; narrative: string }[]>([]);
+  const [narrativeRows, setNarrativeRows] = useState<{ name: string; volume: number; actors: number; growth: string }[]>([]);
+  const [regionRows, setRegionRows] = useState<{ name: string; volume: number; growth: string }[]>([]);
+  const [sentimentRows, setSentimentRows] = useState<{ name: string; value: number; fill: string }[]>([]);
   const [recordRows, setRecordRows] = useState<DetailRecord[]>([]);
   const [warningCount, setWarningCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    const db = supabase as any;
     async function loadSummaryData() {
       const results = await Promise.all([
         db
@@ -123,14 +122,14 @@ function SituationSummary() {
         riskResult,
       ] = results;
       setTrendRows(
-        (trends.data ?? []).map((x: any) => ({
+        (trends.data ?? []).map((x) => ({
           date: x.period_date,
           fullDate: x.period_date,
           volume: Number(x.volume ?? 0),
         })),
       );
       setActorRows(
-        (actorResult.data ?? []).map((x: any) => ({
+        (actorResult.data ?? []).map((x) => ({
           name: x.actor_name,
           category: x.category ?? "—",
           platform: x.platform ?? "—",
@@ -144,7 +143,7 @@ function SituationSummary() {
         })),
       );
       setNarrativeRows(
-        (narrativeResult.data ?? []).map((x: any) => ({
+        (narrativeResult.data ?? []).map((x) => ({
           name: x.name,
           volume: Number(x.volume ?? 0),
           actors: Number(x.actor_count ?? 0),
@@ -155,7 +154,7 @@ function SituationSummary() {
         })),
       );
       setRegionRows(
-        (regionResult.data ?? []).map((x: any) => ({
+        (regionResult.data ?? []).map((x) => ({
           name: x.region_name,
           volume: Number(x.volume ?? 0),
           growth:
@@ -165,7 +164,7 @@ function SituationSummary() {
         })),
       );
       setSentimentRows(
-        (sentimentResult.data ?? []).map((x: any) => ({
+        (sentimentResult.data ?? []).map((x) => ({
           name: x.sentiment,
           value: Number(x.percentage ?? 0),
           fill:
@@ -177,7 +176,7 @@ function SituationSummary() {
         })),
       );
       setRecordRows(
-        (observationResult.data ?? []).map((x: any) => {
+        (observationResult.data ?? []).map((x) => {
           const d = x.observed_at ? new Date(x.observed_at) : null;
           return {
             actor: x.actor ?? "—",

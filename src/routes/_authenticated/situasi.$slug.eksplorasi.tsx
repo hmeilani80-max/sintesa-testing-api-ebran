@@ -66,7 +66,6 @@ function Exploration() {
 
   useEffect(() => {
     let cancelled = false;
-    const db = supabase as any;
     async function load() {
       const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
       const results = await Promise.all([
@@ -97,7 +96,7 @@ function Exploration() {
           .eq("topic_slug", slug)
           .order("observed_at", { ascending: false })
           .limit(200),
-        db.from("situasi_manipulation_patterns").select("*").eq("topic_slug", slug),
+        supabase.from("situasi_manipulation_patterns").select("*").eq("topic_slug", slug),
       ]);
       if (cancelled) return;
       const [
@@ -109,7 +108,7 @@ function Exploration() {
         patternResult,
       ] = results;
       setActors(
-        (actorResult.data ?? []).map((x: any) => ({
+        (actorResult.data ?? []).map((x) => ({
           name: x.actor_name ?? "—",
           category: x.category ?? "—",
           platform: x.platform ?? "—",
@@ -123,7 +122,7 @@ function Exploration() {
         })),
       );
       setNarratives(
-        (narrativeResult.data ?? []).map((x: any) => ({
+        (narrativeResult.data ?? []).map((x) => ({
           name: x.name,
           volume: Number(x.volume ?? 0),
           actors: Number(x.actor_count ?? 0),
@@ -134,13 +133,13 @@ function Exploration() {
         })),
       );
       setTrendRows(
-        (trendResult.data ?? []).map((x: any) => ({
+        (trendResult.data ?? []).map((x) => ({
           date: x.period_date,
           volume: Number(x.actual_volume ?? x.volume ?? 0),
         })),
       );
       setSentimentRows(
-        (sentimentResult.data ?? []).map((x: any) => ({
+        (sentimentResult.data ?? []).map((x) => ({
           platform: x.platform ?? "Semua Platform",
           sentiment: x.sentiment,
           percentage: Number(x.percentage ?? 0),
@@ -148,7 +147,7 @@ function Exploration() {
         })),
       );
       setRecords(
-        (observationResult.data ?? []).map((x: any) => {
+        (observationResult.data ?? []).map((x) => {
           const date = x.observed_at ? new Date(x.observed_at) : null;
           return {
             actor: x.actor ?? "—",
@@ -180,7 +179,7 @@ function Exploration() {
       );
       setPatterns(
         (patternResult.data ?? []).map(
-          (x: any) =>
+          (x) =>
             ({
               id: x.id,
               name: x.name,

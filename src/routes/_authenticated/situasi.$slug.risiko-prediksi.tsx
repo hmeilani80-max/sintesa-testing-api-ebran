@@ -93,15 +93,14 @@ function RiskForecast() {
   const situation = [...topics, ...findings].find((item) => item.slug === slug);
   if (!situation) throw notFound();
   const [profile, setProfile] = useState<PersistedRiskProfile>(emptyRiskProfile);
-  const [trendRows, setTrendRows] = useState<any[]>([]);
-  const [historyRows, setHistoryRows] = useState<any[]>([]);
+  const [trendRows, setTrendRows] = useState<{ date: string; actual: number | null; forecast: number | null; volume: number }[]>([]);
+  const [historyRows, setHistoryRows] = useState<{ time: string; event: string; status: string }[]>([]);
 
   useEffect(() => {
     let cancelled = false;
-    const db = supabase as any;
     async function loadRiskData() {
       const [riskResult, trendResult, ewsResult] = await Promise.all([
-        db.from("situasi_risk_profiles").select("*").eq("topic_slug", slug).maybeSingle(),
+        supabase.from("situasi_risk_profiles").select("*").eq("topic_slug", slug).maybeSingle(),
         db
           .from("situasi_trend_points")
           .select("*")
@@ -111,7 +110,7 @@ function RiskForecast() {
             new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
           )
           .order("period_date", { ascending: true }),
-        db.from("situasi_ews").select("slug,data_quality").eq("topic_slug", slug).maybeSingle(),
+        supabase.from("situasi_ews").select("slug,data_quality").eq("topic_slug", slug).maybeSingle(),
       ]);
       if (cancelled) return;
       const row = riskResult.data;
@@ -140,7 +139,7 @@ function RiskForecast() {
       );
       setTrendRows(
         Array.isArray(trendResult.data)
-          ? trendResult.data.map((item: any) => ({
+          ? trendResult.data.map((item) => ({
               date: item.period_date,
               actual: item.actual_volume,
               forecast: item.forecast_volume,
@@ -158,7 +157,7 @@ function RiskForecast() {
         if (!cancelled)
           setHistoryRows(
             Array.isArray(history.data)
-              ? history.data.map((item: any) => ({
+              ? history.data.map((item) => ({
                   time: new Date(item.event_at).toLocaleString("id-ID", {
                     day: "numeric",
                     month: "short",

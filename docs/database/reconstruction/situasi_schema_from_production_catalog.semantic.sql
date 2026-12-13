@@ -477,11 +477,14 @@ create policy situasi_topics_authenticated_all on public.situasi_topics for all 
 alter table public.situasi_trend_points enable row level security;
 create policy situasi_trend_points_authenticated_all on public.situasi_trend_points for all to authenticated using (true) with check (true);
 
--- Effective grants observed in production, including existing anon ACLs; RLS policies remain authenticated-only.
-
+-- Rebuild ACLs to the observed effective grants deterministically; RLS policies are defined above.
+revoke all privileges on table public.situasi_account_profiles, public.situasi_account_relations, public.situasi_account_uploads, public.situasi_actors, public.situasi_apify_ingestion_runs, public.situasi_apify_items, public.situasi_clusters, public.situasi_comments, public.situasi_ews, public.situasi_ews_history, public.situasi_manipulation_contents, public.situasi_manipulation_patterns, public.situasi_narratives, public.situasi_observations, public.situasi_region_metrics, public.situasi_risk_profiles, public.situasi_rss_ingestion_runs, public.situasi_sentiment_metrics, public.situasi_system_findings, public.situasi_topic_monitoring, public.situasi_topics, public.situasi_trend_points from anon, authenticated, public;
 grant all privileges on table public.situasi_account_profiles, public.situasi_account_relations, public.situasi_account_uploads, public.situasi_actors, public.situasi_apify_ingestion_runs, public.situasi_apify_items, public.situasi_clusters, public.situasi_comments, public.situasi_ews, public.situasi_ews_history, public.situasi_manipulation_contents, public.situasi_manipulation_patterns, public.situasi_narratives, public.situasi_observations, public.situasi_region_metrics, public.situasi_risk_profiles, public.situasi_rss_ingestion_runs, public.situasi_sentiment_metrics, public.situasi_system_findings, public.situasi_topic_monitoring, public.situasi_topics, public.situasi_trend_points to service_role;
+
 grant all privileges on table public.situasi_account_profiles, public.situasi_account_relations, public.situasi_account_uploads, public.situasi_actors, public.situasi_clusters, public.situasi_comments, public.situasi_ews, public.situasi_ews_history, public.situasi_manipulation_contents, public.situasi_manipulation_patterns, public.situasi_narratives, public.situasi_observations, public.situasi_region_metrics, public.situasi_risk_profiles, public.situasi_rss_ingestion_runs, public.situasi_sentiment_metrics, public.situasi_system_findings, public.situasi_topic_monitoring, public.situasi_topics, public.situasi_trend_points to authenticated;
 grant select, references, trigger, truncate, maintain on table public.situasi_apify_ingestion_runs, public.situasi_apify_items to authenticated;
+
+-- Legacy anon ACLs observed in production; no anon RLS policies exist for these tables.
 grant all privileges on table public.situasi_rss_ingestion_runs, public.situasi_topic_monitoring, public.situasi_topics to anon;
 grant select, references, trigger, truncate, maintain on table public.situasi_apify_ingestion_runs, public.situasi_apify_items to anon;
 

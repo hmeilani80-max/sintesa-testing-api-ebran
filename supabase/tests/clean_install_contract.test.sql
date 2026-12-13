@@ -194,7 +194,9 @@ SELECT is(
 );
 SELECT is(
   (SELECT count(*)::integer FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-   WHERE n.nspname='public' AND p.prokind IN ('f','p') AND left(p.proname,8)<>'situasi_'),
+   WHERE n.nspname='public' AND p.prokind IN ('f','p')
+     AND p.proname NOT IN ('refresh_situasi_ews_for_topic','handle_situasi_observation_ews',
+       'clear_stale_situasi_finding_risk','ingest_situasi_rss_observation','ingest_situasi_apify_observation')),
   2,
   'non-Situasi functions and RPCs match the production catalog'
 );

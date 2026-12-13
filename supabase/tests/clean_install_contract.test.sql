@@ -3,7 +3,7 @@
 -- Assertions only: no application data is inserted, updated, or deleted.
 
 BEGIN;
-SELECT plan(68);
+SELECT plan(69);
 
 SELECT has_table('public', 'app_state');
 SELECT has_table('public', 'production_approval_events');
@@ -233,6 +233,14 @@ SELECT is(
      AND privilege_type='EXECUTE'),
   4,
   'the two non-Situasi RPCs are executable by authenticated and service_role'
+);
+
+SELECT is(
+  (SELECT count(*)::integer FROM pg_policies
+   WHERE schemaname='public' AND left(tablename,8)<>'situasi_'
+     AND roles::text LIKE '%anon%'),
+  0,
+  'non-Situasi anon table grants do not create anon RLS row policies'
 );
 
 SELECT * FROM finish();

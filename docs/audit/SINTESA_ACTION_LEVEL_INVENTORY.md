@@ -469,3 +469,14 @@ Keduanya juga mendukung `workflow_dispatch`, menggunakan concurrency group terpi
 
 ## Batas audit
 Audit ini berbasis source GitHub dan query katalog read-only produksi. Tidak melakukan run Actor, trigger workflow, test transaksi produksi, browser E2E, OAuth, provider generation, atau deploy. Status yang tidak dibuktikan tetap ditandai belum terverifikasi.
+
+
+## 16. Konfirmasi deployment Edge Function dan log invocation
+
+- Supabase mendaftarkan kedua Edge Function sebagai **ACTIVE**:
+  - `situasi-apify-ingest`: version 20, `verify_jwt=false`.
+  - `situasi-rss-ingest`: version 10, `verify_jwt=false`.
+- Karena gateway JWT dimatikan, akses pipeline dilindungi oleh pemeriksaan custom secret di dalam function (`SITUASI_APIFY_INGEST_SECRET` / `SITUASI_RSS_INGEST_SECRET`). Workflow GitHub mengirim header secret yang sesuai; nilai secret tidak dibaca.
+- Log Edge Function 24 jam yang tersedia saat audit menunjukkan hanya **dua invocation**: satu POST RSS dan satu POST Apify, keduanya HTTP 200. Invocation terakhir tercatat 2026-12-13 07:44 UTC.
+- HTTP 200 hanya membuktikan request mencapai function dan function mengembalikan status HTTP sukses; tidak membuktikan artikel berhasil dimasukkan. Katalog pada snapshot yang sama menunjukkan 0 ingestion run, 0 raw Apify item, dan 0 observation. Karena itu hasil bisnis ingest tetap **belum terbukti**.
+- Jumlah invocation tersebut tidak menunjukkan frekuensi terjadwal 15 menit RSS dan 3 jam Apify. Audit ini tidak menyimpulkan penyebabnya (workflow disabled, schedule delay, workflow secrets, manual dispatch, atau faktor lain); perlu audit Actions run history dan output JSON run untuk menentukan penyebab.

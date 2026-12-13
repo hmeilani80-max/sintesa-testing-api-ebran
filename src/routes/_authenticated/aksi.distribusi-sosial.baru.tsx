@@ -108,7 +108,7 @@ function NewDistribution() {
   const key = JSON.stringify([contentIds, chosen.map((a) => a.id), timing, staggered, purpose]);
   const planned = useMemo(
     () => buildPosts(assets, chosen, purpose, timing, staggered).length,
-    [key],
+    [assets, chosen, purpose, staggered, timing],
   );
   const stale = posts.length > 0 && postsKey !== key;
   const draft = {

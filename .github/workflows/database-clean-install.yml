@@ -26,9 +26,9 @@ jobs:
         id: baseline
         shell: bash
         run: |
-          if [[ -f supabase/migrations/20261009100404_clean_install_baseline.sql ]]; then
+          if [[ -f supabase/.clean-install-baseline-ready ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
-            echo "Canonical clean-install baseline found."
+            echo "Canonical clean-install readiness marker found."
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Database integration tests are intentionally skipped: the complete canonical baseline has not yet been approved and added."

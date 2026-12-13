@@ -152,12 +152,12 @@ BEGIN
   IF NULLIF(btrim(p_strategy_slug), '') IS NULL THEN
     RAISE EXCEPTION 'Strategy slug is required' USING ERRCODE = '22023';
   END IF;
-  IF jsonb_typeof(p_tasks) <> 'array' OR jsonb_array_length(p_tasks) = 0 THEN
+  IF jsonb_typeof(p_tasks) IS DISTINCT FROM 'array' OR COALESCE(jsonb_array_length(p_tasks), 0) = 0 THEN
     RAISE EXCEPTION 'Tasks must be a non-empty JSON array' USING ERRCODE = '22023';
   END IF;
   IF EXISTS (
     SELECT 1
-    FROM jsonb_array_elements(p_tasks) AS task
+    FROM jsonb_array_elements(p_tasks) AS items(task)
     WHERE jsonb_typeof(task) <> 'object'
        OR NULLIF(btrim(task->>'id'), '') IS NULL
        OR NULLIF(btrim(task->>'title'), '') IS NULL
@@ -202,6 +202,9 @@ BEGIN
 
   v_key := 'strategy:' || v_strategy_id::text || ':v' || v_version::text
     || ':' || md5(p_tasks::text);
+  IF p_metadata IS NOT NULL AND jsonb_typeof(p_metadata) IS DISTINCT FROM 'object' THEN
+    RAISE EXCEPTION 'Metadata must be a JSON object' USING ERRCODE = '22023';
+  END IF;
   v_metadata := COALESCE(p_metadata, '{}'::jsonb)
     || jsonb_build_object(
       'strategy_slug', p_strategy_slug,

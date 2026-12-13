@@ -44,7 +44,8 @@ function getErrorMessage(error: unknown): string {
  * - Status pemuatan dan penyimpanan tersedia sebagai elemen tuple ketiga.
  */
 export function useCloudState<T extends object>(key: CloudKey, initial: T) {
-  const [state, setState] = useState<T>(() => cloneJson(initial));
+  const initialRef = useRef(initial);
+  const [state, setState] = useState<T>(() => cloneJson(initialRef.current));
 
   const [loadStatus, setLoadStatus] = useState<CloudStateStatus["load"]>("loading");
 
@@ -83,7 +84,7 @@ export function useCloudState<T extends object>(key: CloudKey, initial: T) {
         if (result.data === null) {
           // Query berhasil dan baris tidak ditemukan.
           // Kondisi ini mengizinkan penggunaan seed.
-          setState(cloneJson(initial));
+          setState(cloneJson(initialRef.current));
         } else {
           const saved = result.data.data;
 
@@ -92,7 +93,7 @@ export function useCloudState<T extends object>(key: CloudKey, initial: T) {
           }
 
           const merged = {
-            ...cloneJson(initial),
+            ...cloneJson(initialRef.current),
             ...(saved as Partial<T>),
           } as T;
 

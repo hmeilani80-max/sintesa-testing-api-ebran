@@ -76,3 +76,12 @@ Database: Supabase `kaafosgeoxcqeidtzblq`, pemeriksaan katalog read-only.
 5. Baru evaluasi kebutuhan sentimen/narasi AI dari data berlabel dan hasil backtest.
 6. Tambahkan provider lain hanya jika ada kebutuhan output spesifik dan acceptance test penuh.
 
+
+
+## Klarifikasi tambahan hasil inspeksi UI
+- Ringkasan “Evaluasi AI” pada Dampak adalah teks hard-coded, bukan model response.
+- “Bantuan AI (simulasi)” Arsip menggunakan heuristik lokal, bukan provider.
+- Tombol “Generate Laporan Dampak” memakai timer dan state lokal; penjadwalan menampilkan toast simulasi. Keduanya bukan kebutuhan AI dan belum merupakan report engine.
+- Tombol reuse Arsip hanya menampilkan toast, tidak melakukan handoff data ke Strategi/Produksi.
+- Upload Arsip hanya menyimpan nama file dalam snapshot; file bytes belum disimpan ke object storage.
+- Dengan demikian, label UI “AI” pada Arsip/Dampak tidak boleh dihitung sebagai penggunaan AI aktif atau dijadikan metrik penggunaan provider.

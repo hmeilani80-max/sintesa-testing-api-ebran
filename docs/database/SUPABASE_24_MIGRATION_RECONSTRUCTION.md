@@ -132,3 +132,30 @@ Required test sequence:
 Read-only evidence came from GitHub commit history/diffs, tracked SQL files, the connected Supabase migration listing, table metadata, row counts for selected tables, and catalog inspection of functions, triggers, policies and Realtime publication membership.
 
 No `supabase db push`, `supabase migration repair`, `drizzle-kit migrate`, DDL, DML, data cleanup, secret retrieval/change, or production deployment was executed.
+
+
+## Approved semantic reconstruction exceptions (approved 2026-12-14)
+
+The user approved reconstructing remote ledger rows #5 and #16 semantically from the currently inspected production schema, while retaining explicit provenance-exception labels. Neither reconstruction is claimed to be the original historical SQL.
+
+### #5 — `20261010045225 situasi_summary_exploration_seed_data`
+
+**Status: SEMANTIC RECONSTRUCTION / PROVENANCE EXCEPTION / NO SEED**
+
+The current production database has zero rows in all 11 inspected Situasi tables: findings, EWS, risk profiles, trend points, actors, narratives, region metrics, sentiment metrics, clusters, observations and comments. The related Drizzle `0004` file contains illustrative rows (including `demonstrasi-nasional`) but is not proven to be the exact source of this remote ledger entry.
+
+Approved semantic effect: do not seed any rows. Historical/demo sample data must not be replayed into production or a clean operational database. The decision record is stored at `docs/database/reconstruction/20261010045225_situasi_summary_exploration_seed_data.semantic.sql`; it is intentionally outside the Supabase CLI migration directory and is not executable by `supabase db push`.
+
+### #16 — `20261126182638 allow_critical_system_finding_risk`
+
+**Status: SEMANTIC RECONSTRUCTION / PROVENANCE EXCEPTION / LIVE EFFECT VERIFIED**
+
+The live catalog confirms `situasi_system_findings_risk_check` permits exactly the current risk vocabulary including `Kritis`, alongside Rendah, Sedang and Tinggi.
+
+Approved semantic effect: add/retain the CHECK constraint permitting `Kritis`. The minimal reconstruction is recorded at `docs/database/reconstruction/20261126182638_allow_critical_system_finding_risk.semantic.sql`. The existing checked-in EWS engine migration also contains `Kritis`; when building the canonical chain, split this effect so row #15 establishes the earlier risk vocabulary and row #16 adds `Kritis`. Do not silently fold row #16 into row #15.
+
+### Disposable database assertions
+
+`docs/database/reconstruction/assert_semantic_exceptions.sql` checks that the final risk CHECK permits `Kritis` and that the illustrative `demonstrasi-nasional` rows are absent from findings, EWS and risk profiles. It must only be run after the complete canonical chain has been assembled on a disposable database. It has not yet been run.
+
+These three files are reconstruction evidence/test assets, not production migrations. They do not change the remote migration ledger or production database.

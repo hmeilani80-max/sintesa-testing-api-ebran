@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, ChevronRight, Sparkles } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -260,22 +260,15 @@ function StrategyDetail() {
       ".",
     "Pertumbuhan tidak dihitung tanpa data pembanding periode.",
   ];
-  const bahanInput = useMemo(
-    () => ({
-      title: strategy.situationName ?? strategy.title,
-      narrative: monitoredNarratives[0]?.split(" (")[0] ?? "narasi belum tersedia",
-      growth: ctx.growth,
-      regions: observedRegions.join(", ") || ctx.regions,
-      verifiedFacts: [],
-      unverifiedFacts: monitoredNarratives,
-      sources: sourceRows,
-    }),
-    [strategy.situationName, strategy.title, ctx.growth, ctx.regions, observations],
-  );
-  const [bahan, setBahan] = useState<BahanTanggapan>(() => buildBahanTanggapan(bahanInput));
-  useEffect(() => {
-    setBahan(buildBahanTanggapan(bahanInput));
-  }, [bahanInput]);
+  const bahan = buildBahanTanggapan({
+    title: strategy.situationName ?? strategy.title,
+    narrative: monitoredNarratives[0]?.split(" (")[0] ?? "narasi belum tersedia",
+    growth: ctx.growth,
+    regions: observedRegions.join(", ") || ctx.regions,
+    verifiedFacts: [],
+    unverifiedFacts: monitoredNarratives,
+    sources: sourceRows,
+  });
 
   return (
     <div className="mx-auto w-full max-w-[1500px] px-4 py-6 md:px-8 md:py-8">

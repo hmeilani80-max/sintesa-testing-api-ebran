@@ -480,3 +480,26 @@ Audit ini berbasis source GitHub dan query katalog read-only produksi. Tidak mel
 - Log Edge Function 24 jam yang tersedia saat audit menunjukkan hanya **dua invocation**: satu POST RSS dan satu POST Apify, keduanya HTTP 200. Invocation terakhir tercatat 2026-12-13 07:44 UTC.
 - HTTP 200 hanya membuktikan request mencapai function dan function mengembalikan status HTTP sukses; tidak membuktikan artikel berhasil dimasukkan. Katalog pada snapshot yang sama menunjukkan 0 ingestion run, 0 raw Apify item, dan 0 observation. Karena itu hasil bisnis ingest tetap **belum terbukti**.
 - Jumlah invocation tersebut tidak menunjukkan frekuensi terjadwal 15 menit RSS dan 3 jam Apify. Audit ini tidak menyimpulkan penyebabnya (workflow disabled, schedule delay, workflow secrets, manual dispatch, atau faktor lain); perlu audit Actions run history dan output JSON run untuk menentukan penyebab.
+
+
+## 17. Verifikasi aksi Arsip, Dampak, Kalender, dan autentikasi
+
+- **Arsip / unggah dokumen atau dataset:** file input hanya membaca `File.name`; byte file tidak dikirim ke Supabase Storage atau backend pada handler yang diperiksa. Payload snapshot menyimpan nama file/deskripsi/metadata.
+- **Arsip / bantuan sistem:** `suggestForUpload` menghasilkan ringkasan/tag/relasi berbasis heuristik lokal.
+- **Arsip / laporan lapangan:** label UI menyebut “Bantuan AI (simulasi)”; `analyzeFieldReport` adalah fungsi lokal. Tidak ada provider call pada jalur ini.
+- **Arsip / reuse:** tombol “Gunakan sebagai Referensi Strategi”, “Sumber Produksi”, dan “Laporan” hanya menjalankan `toast.success`; tidak mengirim payload atau membuat relasi ke modul tujuan.
+- **Arsip / download:** tombol hanya menampilkan toast simulasi; tidak ada Storage download.
+- Karena tabel `arsip_items` tidak ada pada produksi, `ArsipProvider.loadArsipItems` mengosongkan daftar dan mengisi error; `addItem` menunggu `saveArsipItem` berhasil sebelum menambahkan state. Upload/report akan gagal menyimpan jika tabel tetap tidak tersedia.
+- **Dampak / ringkasan AI:** teks “Ringkasan Evaluasi AI” pada route adalah string statis/hard-coded, bukan respons model.
+- **Dampak / Generate Laporan:** handler memakai `setTimeout`, menambahkan label ke state lokal, lalu memanggil `addItem` tanpa `await`/catch dan langsung menampilkan toast sukses. Karena `arsip_items` tidak ada di produksi, promise simpan dapat gagal tanpa mengubah toast sukses atau state lokal. Ini adalah **simulasi sukses yang menutupi kegagalan persistensi**.
+- **Dampak / Jadwalkan:** handler hanya menampilkan toast dengan teks “(simulasi)”; tidak membuat jadwal server/cron.
+- **Kalender / tambah tugas, PIC, catatan, status:** seluruh mutasi berada di `TugasProvider` React state. Tidak ada tabel/repository/RPC yang dipanggil.
+- **Login:** form memakai browser required email/password dan Supabase `signInWithPassword`; error provider ditampilkan. Route guard memeriksa `auth.getUser()` dan redirect ke `/auth` bila sesi tidak ada.
+
+## 18. Status cakupan action UI setelah inspeksi handler
+
+- Seluruh 35 route tetap tercatat dalam inventaris.
+- Route layout/redirect tanpa aksi bisnis (layout `situasi.tsx`, `aksi.tsx`, `strategi.tsx`, dsb.) dibedakan dari halaman yang memiliki form/tombol.
+- Handler inti Produksi, Persetujuan, News, Sosial, Strategi, Situasi, Arsip, Dampak, Kalender, Administrasi Akun, dan Login sudah diperiksa pada source.
+- Tetap **belum diuji runtime/E2E**: perilaku filter periode Beranda, sebagian filter/drilldown Situasi, validasi URL kanal terhadap sumber publik, seluruh reload setelah mutasi, dan akses lintas dua akun pengguna.
+- Tidak ada klaim bahwa tombol yang berhasil mengubah state lokal berarti aksi tersebut telah berhasil di backend atau layanan eksternal.

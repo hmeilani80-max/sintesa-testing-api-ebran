@@ -26,7 +26,19 @@ jobs:
         with:
           version: 3.4.0
 
-      - name: Start fresh disposable Supabase stack
+      - name: Prepare isolated empty Supabase project
+        shell: bash
+        run: |
+          mkdir -p /tmp/sintesa-semantic-baseline/supabase/migrations
+          mkdir -p /tmp/sintesa-semantic-baseline/supabase/tests
+          cat > /tmp/sintesa-semantic-baseline/supabase/config.toml <<'EOF'
+          project_id = "sintesa-semantic-baseline"
+          EOF
+          cp supabase/tests/clean_install_contract.test.sql \
+            /tmp/sintesa-semantic-baseline/supabase/tests/
+
+      - name: Start fresh disposable Supabase stack (no app migrations)
+        working-directory: /tmp/sintesa-semantic-baseline
         run: supabase start
 
       - name: Install PostgreSQL client
@@ -40,11 +52,13 @@ jobs:
         run: |
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
             --set ON_ERROR_STOP=1 \
-            --file docs/database/reconstruction/sintesa_39_table_clean_install_baseline.semantic.sql
+            --file "$GITHUB_WORKSPACE/docs/database/reconstruction/sintesa_39_table_clean_install_baseline.semantic.sql"
 
       - name: Run pgTAP catalog contract
+        working-directory: /tmp/sintesa-semantic-baseline
         run: supabase test db
 
       - name: Stop disposable Supabase stack
         if: always()
+        working-directory: /tmp/sintesa-semantic-baseline
         run: supabase stop --no-backup

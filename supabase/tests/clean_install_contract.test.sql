@@ -1,113 +1,97 @@
 -- Clean-install contract for the Sintesa public schema.
--- Executed only against the disposable Supabase database in GitHub Actions.
--- This file performs assertions only; it does not insert, update, or delete data.
+-- Runs only against the disposable Supabase database in CI.
+-- Assertions only: no application data is inserted, updated, or deleted.
 
-DO $$
-DECLARE
-  expected_tables text[] := ARRAY[
-    'app_state',
-    'production_approval_events',
-    'production_item_versions',
-    'production_items',
-    'production_prompt_templates',
-    'production_snapshot_imports',
-    'situasi_account_profiles',
-    'situasi_account_relations',
-    'situasi_account_uploads',
-    'situasi_actors',
-    'situasi_apify_ingestion_runs',
-    'situasi_apify_items',
-    'situasi_clusters',
-    'situasi_comments',
-    'situasi_ews',
-    'situasi_ews_history',
-    'situasi_manipulation_contents',
-    'situasi_manipulation_patterns',
-    'situasi_narratives',
-    'situasi_observations',
-    'situasi_region_metrics',
-    'situasi_risk_profiles',
-    'situasi_rss_ingestion_runs',
-    'situasi_sentiment_metrics',
-    'situasi_system_findings',
-    'situasi_topic_monitoring',
-    'situasi_topics',
-    'situasi_trend_points',
-    'social_campaign_approvals',
-    'social_campaign_history',
-    'social_campaign_posts',
-    'social_campaign_targets',
-    'social_campaigns',
-    'strategi_action_handoffs',
-    'strategi_approval_events',
-    'strategi_archives',
-    'strategi_evidence_sources',
-    'strategi_strategies',
-    'strategi_strategy_versions'
-  ];
-  missing_tables text[];
-  tables_without_rls text[];
-  public_table_count integer;
-  risk_check text;
-BEGIN
-  SELECT array_agg(t)
-    INTO missing_tables
-  FROM unnest(expected_tables) AS t
-  WHERE to_regclass(format('public.%I', t)) IS NULL;
+BEGIN;
+SELECT plan(45);
 
-  IF missing_tables IS NOT NULL THEN
-    RAISE EXCEPTION 'Clean-install schema is missing public tables: %', missing_tables;
-  END IF;
+SELECT has_table('public', 'app_state');
+SELECT has_table('public', 'production_approval_events');
+SELECT has_table('public', 'production_item_versions');
+SELECT has_table('public', 'production_items');
+SELECT has_table('public', 'production_prompt_templates');
+SELECT has_table('public', 'production_snapshot_imports');
+SELECT has_table('public', 'situasi_account_profiles');
+SELECT has_table('public', 'situasi_account_relations');
+SELECT has_table('public', 'situasi_account_uploads');
+SELECT has_table('public', 'situasi_actors');
+SELECT has_table('public', 'situasi_apify_ingestion_runs');
+SELECT has_table('public', 'situasi_apify_items');
+SELECT has_table('public', 'situasi_clusters');
+SELECT has_table('public', 'situasi_comments');
+SELECT has_table('public', 'situasi_ews');
+SELECT has_table('public', 'situasi_ews_history');
+SELECT has_table('public', 'situasi_manipulation_contents');
+SELECT has_table('public', 'situasi_manipulation_patterns');
+SELECT has_table('public', 'situasi_narratives');
+SELECT has_table('public', 'situasi_observations');
+SELECT has_table('public', 'situasi_region_metrics');
+SELECT has_table('public', 'situasi_risk_profiles');
+SELECT has_table('public', 'situasi_rss_ingestion_runs');
+SELECT has_table('public', 'situasi_sentiment_metrics');
+SELECT has_table('public', 'situasi_system_findings');
+SELECT has_table('public', 'situasi_topic_monitoring');
+SELECT has_table('public', 'situasi_topics');
+SELECT has_table('public', 'situasi_trend_points');
+SELECT has_table('public', 'social_campaign_approvals');
+SELECT has_table('public', 'social_campaign_history');
+SELECT has_table('public', 'social_campaign_posts');
+SELECT has_table('public', 'social_campaign_targets');
+SELECT has_table('public', 'social_campaigns');
+SELECT has_table('public', 'strategi_action_handoffs');
+SELECT has_table('public', 'strategi_approval_events');
+SELECT has_table('public', 'strategi_archives');
+SELECT has_table('public', 'strategi_evidence_sources');
+SELECT has_table('public', 'strategi_strategies');
+SELECT has_table('public', 'strategi_strategy_versions');
 
-  SELECT count(*) INTO public_table_count
-  FROM pg_class c
-  JOIN pg_namespace n ON n.oid = c.relnamespace
-  WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p');
+SELECT is(
+  (SELECT count(*)::integer FROM pg_class c
+   JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')),
+  39,
+  'public schema contains exactly the 39 reconciled application tables'
+);
 
-  IF public_table_count <> cardinality(expected_tables) THEN
-    RAISE EXCEPTION 'Expected exactly % public tables, found %',
-      cardinality(expected_tables), public_table_count;
-  END IF;
+SELECT ok(
+  NOT EXISTS (
+    SELECT 1
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relkind IN ('r', 'p')
+      AND NOT c.relrowsecurity
+  ),
+  'RLS is enabled on every public application table'
+);
 
-  SELECT array_agg(t)
-    INTO tables_without_rls
-  FROM unnest(expected_tables) AS t
-  JOIN pg_class c ON c.oid = to_regclass(format('public.%I', t))
-  WHERE NOT c.relrowsecurity;
+SELECT ok(
+  EXISTS (
+    SELECT 1
+    FROM pg_constraint c
+    WHERE c.conrelid = 'public.situasi_system_findings'::regclass
+      AND c.conname = 'situasi_system_findings_risk_check'
+      AND position('Kritis' IN pg_get_constraintdef(c.oid)) > 0
+  ),
+  'Situasi system finding risk constraint permits Kritis'
+);
 
-  IF tables_without_rls IS NOT NULL THEN
-    RAISE EXCEPTION 'RLS is disabled on public tables: %', tables_without_rls;
-  END IF;
+SELECT ok(
+  NOT EXISTS (SELECT 1 FROM public.situasi_system_findings WHERE slug = 'demonstrasi-nasional')
+  AND NOT EXISTS (SELECT 1 FROM public.situasi_ews WHERE slug = 'demonstrasi-nasional')
+  AND NOT EXISTS (SELECT 1 FROM public.situasi_risk_profiles WHERE topic_slug = 'demonstrasi-nasional'),
+  'known illustrative demonstrasi-nasional rows are not seeded'
+);
 
-  SELECT pg_get_constraintdef(c.oid)
-    INTO risk_check
-  FROM pg_constraint c
-  WHERE c.conrelid = 'public.situasi_system_findings'::regclass
-    AND c.conname = 'situasi_system_findings_risk_check';
+SELECT ok(
+  to_regprocedure('public.production_save_item(jsonb)') IS NOT NULL,
+  'production_save_item(jsonb) RPC exists'
+);
 
-  IF risk_check IS NULL OR position('Kritis' IN risk_check) = 0 THEN
-    RAISE EXCEPTION 'situasi_system_findings risk CHECK must include Kritis; got %', risk_check;
-  END IF;
+SELECT ok(
+  to_regprocedure('public.persist_social_campaign_atomic(jsonb,jsonb,jsonb,jsonb,jsonb)') IS NOT NULL,
+  'persist_social_campaign_atomic(jsonb,jsonb,jsonb,jsonb,jsonb) RPC exists'
+);
 
-  IF EXISTS (
-    SELECT 1 FROM public.situasi_system_findings
-    WHERE slug = 'demonstrasi-nasional'
-  ) OR EXISTS (
-    SELECT 1 FROM public.situasi_ews
-    WHERE slug = 'demonstrasi-nasional'
-  ) OR EXISTS (
-    SELECT 1 FROM public.situasi_risk_profiles
-    WHERE topic_slug = 'demonstrasi-nasional'
-  ) THEN
-    RAISE EXCEPTION 'Known illustrative demo record demonstrasi-nasional must not be seeded';
-  END IF;
-
-  IF to_regprocedure('public.production_save_item(jsonb)') IS NULL THEN
-    RAISE EXCEPTION 'Required RPC public.production_save_item(jsonb) is missing';
-  END IF;
-
-  IF to_regprocedure('public.persist_social_campaign_atomic(jsonb,jsonb,jsonb,jsonb,jsonb)') IS NULL THEN
-    RAISE EXCEPTION 'Required RPC public.persist_social_campaign_atomic(jsonb,jsonb,jsonb,jsonb,jsonb) is missing';
-  END IF;
-END
-$$;
+SELECT * FROM finish();
+ROLLBACK;

@@ -98,7 +98,7 @@ SELECT is(
   (SELECT count(*)::integer FROM pg_class c
    JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
-     AND c.relname LIKE 'situasi\\_%' ESCAPE '\\'),
+     AND left(c.relname, 8) = 'situasi_'),
   22,
   'Situasi schema contains exactly the 22 catalog-reconciled tables'
 );
@@ -107,14 +107,14 @@ SELECT is(
   (SELECT count(*)::integer FROM pg_constraint c
    JOIN pg_class t ON t.oid = c.conrelid
    JOIN pg_namespace n ON n.oid = t.relnamespace
-   WHERE n.nspname = 'public' AND t.relname LIKE 'situasi\\_%' ESCAPE '\\'),
+   WHERE n.nspname = 'public' AND left(t.relname, 8) = 'situasi_'),
   60,
   'Situasi constraints match the production catalog inventory'
 );
 
 SELECT is(
   (SELECT count(*)::integer FROM pg_indexes i
-   WHERE i.schemaname = 'public' AND i.tablename LIKE 'situasi\\_%' ESCAPE '\\'
+   WHERE i.schemaname = 'public' AND i.left(tablename, 8) = 'situasi_'
      AND NOT EXISTS (
        SELECT 1 FROM pg_constraint c
        WHERE c.conindid = to_regclass('public.' || quote_ident(i.indexname))
@@ -146,7 +146,7 @@ SELECT ok(EXISTS (
 SELECT is(
   (SELECT count(*)::integer FROM pg_publication_tables
    WHERE pubname = 'supabase_realtime' AND schemaname = 'public'
-     AND tablename LIKE 'situasi\\_%' ESCAPE '\\'),
+     AND left(tablename, 8) = 'situasi_'),
   6,
   'exactly six Situasi tables are members of supabase_realtime'
 );

@@ -55,8 +55,8 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
-  useSidebar,
 } from "@/components/ui/sidebar";
+import { useSidebar } from "@/components/ui/sidebar-context";
 
 const aksiItems = [
   { label: "Kalender & Tugas", to: "/aksi/kalender-tugas", icon: CalendarDays },

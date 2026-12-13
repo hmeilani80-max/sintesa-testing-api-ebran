@@ -82,7 +82,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "SINTESA — Sistem Intelijen Terpadu dan Strategi Aksi" },
-      { name: "description", content: "Workspace operasional untuk memahami situasi, menentukan strategi, menjalankan aksi, dan mengukur dampak." },
+      {
+        name: "description",
+        content:
+          "Workspace operasional untuk memahami situasi, menentukan strategi, menjalankan aksi, dan mengukur dampak.",
+      },
       { name: "author", content: "SINTESA" },
       { property: "og:title", content: "SINTESA" },
       { property: "og:description", content: "Sistem Intelijen Terpadu dan Strategi Aksi." },
@@ -97,7 +101,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&display=swap" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Space+Grotesk:wght@500;600&display=swap",
+      },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
   }),
@@ -136,7 +143,8 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet /><Toaster />
+      <Outlet />
+      <Toaster />
     </QueryClientProvider>
   );
 }

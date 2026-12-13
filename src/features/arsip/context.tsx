@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import type { ArsipItem } from "./data";
 import { loadArsipItems, saveArsipItem } from "./repository";
 
@@ -11,7 +19,8 @@ type Value = {
 
 // Keep one context instance across hot reloads so provider and consumers always match.
 const g = globalThis as unknown as { __sintesaArsipCtx?: React.Context<Value | undefined> };
-const Ctx = g.__sintesaArsipCtx ?? (g.__sintesaArsipCtx = createContext<Value | undefined>(undefined));
+const Ctx =
+  g.__sintesaArsipCtx ?? (g.__sintesaArsipCtx = createContext<Value | undefined>(undefined));
 
 export function ArsipProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ArsipItem[]>([]);
@@ -34,7 +43,9 @@ export function ArsipProvider({ children }: { children: ReactNode }) {
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   const addItem = useCallback(async (item: ArsipItem) => {
@@ -43,7 +54,10 @@ export function ArsipProvider({ children }: { children: ReactNode }) {
     setError(null);
   }, []);
 
-  const value = useMemo<Value>(() => ({ items, loading, error, addItem }), [items, loading, error, addItem]);
+  const value = useMemo<Value>(
+    () => ({ items, loading, error, addItem }),
+    [items, loading, error, addItem],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

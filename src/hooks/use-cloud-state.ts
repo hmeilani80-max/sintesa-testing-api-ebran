@@ -5,11 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 export type CloudKey = "situasi" | "strategi" | "aksi";
 
-export type CloudSaveStatus =
-  | "loading"
-  | "saving"
-  | "saved"
-  | "error";
+export type CloudSaveStatus = "loading" | "saving" | "saved" | "error";
 
 export type CloudStateStatus = {
   load: "loading" | "ready" | "error";
@@ -47,20 +43,14 @@ function getErrorMessage(error: unknown): string {
  *   setelah operasi baru dan menimpa nilai terbaru.
  * - Status pemuatan dan penyimpanan tersedia sebagai elemen tuple ketiga.
  */
-export function useCloudState<T extends object>(
-  key: CloudKey,
-  initial: T
-) {
+export function useCloudState<T extends object>(key: CloudKey, initial: T) {
   const [state, setState] = useState<T>(() => cloneJson(initial));
 
-  const [loadStatus, setLoadStatus] =
-    useState<CloudStateStatus["load"]>("loading");
+  const [loadStatus, setLoadStatus] = useState<CloudStateStatus["load"]>("loading");
 
-  const [saveStatus, setSaveStatus] =
-    useState<CloudSaveStatus>("loading");
+  const [saveStatus, setSaveStatus] = useState<CloudSaveStatus>("loading");
 
-  const [statusMessage, setStatusMessage] =
-    useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const loadedKey = useRef<CloudKey | null>(null);
   const loadRequest = useRef(0);
@@ -80,11 +70,7 @@ export function useCloudState<T extends object>(
 
     async function load() {
       try {
-        const result = await supabase
-          .from("app_state")
-          .select("data")
-          .eq("key", key)
-          .maybeSingle();
+        const result = await supabase.from("app_state").select("data").eq("key", key).maybeSingle();
 
         if (cancelled || loadRequest.current !== requestId) {
           return;
@@ -101,16 +87,8 @@ export function useCloudState<T extends object>(
         } else {
           const saved = result.data.data;
 
-          if (
-            saved === null ||
-            typeof saved !== "object" ||
-            Array.isArray(saved)
-          ) {
-            throw new Error(
-              "Data Supabase untuk key '" +
-                key +
-                "' bukan objek JSON yang valid."
-            );
+          if (saved === null || typeof saved !== "object" || Array.isArray(saved)) {
+            throw new Error("Data Supabase untuk key '" + key + "' bukan objek JSON yang valid.");
           }
 
           const merged = {
@@ -126,11 +104,7 @@ export function useCloudState<T extends object>(
         setSaveStatus("saved");
         setStatusMessage(null);
 
-        console.info(
-          "[useCloudState] Data berhasil dimuat untuk key '" +
-            key +
-            "'."
-        );
+        console.info("[useCloudState] Data berhasil dimuat untuk key '" + key + "'.");
       } catch (error) {
         if (cancelled || loadRequest.current !== requestId) {
           return;
@@ -141,14 +115,9 @@ export function useCloudState<T extends object>(
         setSaveStatus("error");
 
         const message = getErrorMessage(error);
-        setStatusMessage(
-          "Gagal memuat data. Perubahan tidak akan disimpan."
-        );
+        setStatusMessage("Gagal memuat data. Perubahan tidak akan disimpan.");
 
-        console.error(
-          "[useCloudState] Gagal memuat key '" + key + "'.",
-          error
-        );
+        console.error("[useCloudState] Gagal memuat key '" + key + "'.", error);
 
         // Jangan mencetak isi state, token, atau kredensial.
         void message;
@@ -163,10 +132,7 @@ export function useCloudState<T extends object>(
   }, [key]);
 
   useEffect(() => {
-    if (
-      loadStatus !== "ready" ||
-      loadedKey.current !== key
-    ) {
+    if (loadStatus !== "ready" || loadedKey.current !== key) {
       return;
     }
 
@@ -185,51 +151,34 @@ export function useCloudState<T extends object>(
           return;
         }
 
-        const result = await supabase
-          .from("app_state")
-          .upsert(
-            {
-              key: key,
-              data: snapshot,
-              updated_at: new Date().toISOString(),
-            },
-            { onConflict: "key" }
-          );
+        const result = await supabase.from("app_state").upsert(
+          {
+            key: key,
+            data: snapshot,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "key" },
+        );
 
         if (result.error) {
           throw result.error;
         }
 
-        if (
-          loadedKey.current === key &&
-          saveVersion.current === version
-        ) {
+        if (loadedKey.current === key && saveVersion.current === version) {
           setSaveStatus("saved");
           setStatusMessage(null);
 
-          console.info(
-            "[useCloudState] Data berhasil disimpan untuk key '" +
-              key +
-              "'."
-          );
+          console.info("[useCloudState] Data berhasil disimpan untuk key '" + key + "'.");
         }
       });
 
       // Simpan antrean yang tetap berjalan walau operasi sebelumnya gagal.
       saveQueue.current = operation.catch((error: unknown) => {
-        console.error(
-          "[useCloudState] Gagal menyimpan key '" + key + "'.",
-          error
-        );
+        console.error("[useCloudState] Gagal menyimpan key '" + key + "'.", error);
 
-        if (
-          loadedKey.current === key &&
-          saveVersion.current === version
-        ) {
+        if (loadedKey.current === key && saveVersion.current === version) {
           setSaveStatus("error");
-          setStatusMessage(
-            "Gagal menyimpan perubahan. Periksa koneksi dan coba lagi."
-          );
+          setStatusMessage("Gagal menyimpan perubahan. Periksa koneksi dan coba lagi.");
         }
       });
     }, 600);
@@ -239,22 +188,20 @@ export function useCloudState<T extends object>(
     };
   }, [key, state, loadStatus]);
 
-  const safeSetState = useCallback<
-    React.Dispatch<React.SetStateAction<T>>
-  >(
+  const safeSetState = useCallback<React.Dispatch<React.SetStateAction<T>>>(
     (value) => {
       if (loadedKey.current !== key) {
         console.warn(
           "[useCloudState] Perubahan untuk key '" +
             key +
-            "' ditolak karena data belum berhasil dimuat."
+            "' ditolak karena data belum berhasil dimuat.",
         );
         return;
       }
 
       setState(value);
     },
-    [key]
+    [key],
   );
 
   const status: CloudStateStatus = {
@@ -269,14 +216,11 @@ export function useCloudState<T extends object>(
 /** Membuat setter untuk satu field dari gabungan cloud state. */
 export function field<T extends object, K extends keyof T>(
   set: React.Dispatch<React.SetStateAction<T>>,
-  k: K
+  k: K,
 ) {
   return (v: T[K] | ((cur: T[K]) => T[K])) =>
     set((s) => ({
       ...s,
-      [k]:
-        typeof v === "function"
-          ? (v as (c: T[K]) => T[K])(s[k])
-          : v,
+      [k]: typeof v === "function" ? (v as (c: T[K]) => T[K])(s[k]) : v,
     }));
 }

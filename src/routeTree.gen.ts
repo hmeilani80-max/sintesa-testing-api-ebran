@@ -27,8 +27,8 @@ import { Route as AuthenticatedAksiKalenderTugasRouteImport } from './routes/_au
 import { Route as AuthenticatedAksiPersetujuanRouteImport } from './routes/_authenticated/aksi.persetujuan'
 import { Route as AuthenticatedAksiProduksiRouteImport } from './routes/_authenticated/aksi.produksi'
 import { Route as AuthenticatedSituasiIndexRouteImport } from './routes/_authenticated/situasi.index'
-import { Route as AuthenticatedSituasiSumberDataRouteImport } from './routes/_authenticated/situasi.sumber-data'
 import { Route as AuthenticatedSituasiSlugRouteImport } from './routes/_authenticated/situasi.$slug'
+import { Route as AuthenticatedSituasiSumberDataRouteImport } from './routes/_authenticated/situasi.sumber-data'
 import { Route as AuthenticatedStrategiIndexRouteImport } from './routes/_authenticated/strategi.index'
 import { Route as AuthenticatedStrategiSlugRouteImport } from './routes/_authenticated/strategi.$slug'
 import { Route as AuthenticatedAksiDistribusiNewsIndexRouteImport } from './routes/_authenticated/aksi.distribusi-news.index'
@@ -142,16 +142,16 @@ const AuthenticatedSituasiIndexRoute =
     path: '/',
     getParentRoute: () => AuthenticatedSituasiRoute,
   } as any)
-const AuthenticatedSituasiSumberDataRoute =
-  AuthenticatedSituasiSumberDataRouteImport.update({
-    id: '/sumber-data',
-    path: '/sumber-data',
-    getParentRoute: () => AuthenticatedSituasiRoute,
-  } as any)
 const AuthenticatedSituasiSlugRoute =
   AuthenticatedSituasiSlugRouteImport.update({
     id: '/$slug',
     path: '/$slug',
+    getParentRoute: () => AuthenticatedSituasiRoute,
+  } as any)
+const AuthenticatedSituasiSumberDataRoute =
+  AuthenticatedSituasiSumberDataRouteImport.update({
+    id: '/sumber-data',
+    path: '/sumber-data',
     getParentRoute: () => AuthenticatedSituasiRoute,
   } as any)
 const AuthenticatedStrategiIndexRoute =
@@ -255,11 +255,11 @@ export interface FileRoutesByFullPath {
   '/aksi/persetujuan': typeof AuthenticatedAksiPersetujuanRouteWithChildren
   '/aksi/produksi': typeof AuthenticatedAksiProduksiRouteWithChildren
   '/situasi/$slug': typeof AuthenticatedSituasiSlugRouteWithChildren
+  '/situasi/sumber-data': typeof AuthenticatedSituasiSumberDataRoute
   '/strategi/$slug': typeof AuthenticatedStrategiSlugRoute
   '/administrasi/': typeof AuthenticatedAdministrasiIndexRoute
   '/aksi/': typeof AuthenticatedAksiIndexRoute
   '/situasi/': typeof AuthenticatedSituasiIndexRoute
-  '/situasi/sumber-data': typeof AuthenticatedSituasiSumberDataRoute
   '/strategi/': typeof AuthenticatedStrategiIndexRoute
   '/aksi/distribusi-news/$id': typeof AuthenticatedAksiDistribusiNewsIdRoute
   '/aksi/distribusi-sosial/$id': typeof AuthenticatedAksiDistribusiSosialIdRoute
@@ -281,11 +281,11 @@ export interface FileRoutesByTo {
   '/': typeof AuthenticatedIndexRoute
   '/administrasi/akun-sosial': typeof AuthenticatedAdministrasiAkunSosialRoute
   '/aksi/kalender-tugas': typeof AuthenticatedAksiKalenderTugasRoute
+  '/situasi/sumber-data': typeof AuthenticatedSituasiSumberDataRoute
   '/strategi/$slug': typeof AuthenticatedStrategiSlugRoute
   '/administrasi': typeof AuthenticatedAdministrasiIndexRoute
   '/aksi': typeof AuthenticatedAksiIndexRoute
   '/situasi': typeof AuthenticatedSituasiIndexRoute
-  '/situasi/sumber-data': typeof AuthenticatedSituasiSumberDataRoute
   '/strategi': typeof AuthenticatedStrategiIndexRoute
   '/aksi/distribusi-news/$id': typeof AuthenticatedAksiDistribusiNewsIdRoute
   '/aksi/distribusi-sosial/$id': typeof AuthenticatedAksiDistribusiSosialIdRoute
@@ -318,11 +318,11 @@ export interface FileRoutesById {
   '/_authenticated/aksi/persetujuan': typeof AuthenticatedAksiPersetujuanRouteWithChildren
   '/_authenticated/aksi/produksi': typeof AuthenticatedAksiProduksiRouteWithChildren
   '/_authenticated/situasi/$slug': typeof AuthenticatedSituasiSlugRouteWithChildren
+  '/_authenticated/situasi/sumber-data': typeof AuthenticatedSituasiSumberDataRoute
   '/_authenticated/strategi/$slug': typeof AuthenticatedStrategiSlugRoute
   '/_authenticated/administrasi/': typeof AuthenticatedAdministrasiIndexRoute
   '/_authenticated/aksi/': typeof AuthenticatedAksiIndexRoute
   '/_authenticated/situasi/': typeof AuthenticatedSituasiIndexRoute
-  '/_authenticated/situasi/sumber-data': typeof AuthenticatedSituasiSumberDataRoute
   '/_authenticated/strategi/': typeof AuthenticatedStrategiIndexRoute
   '/_authenticated/aksi/distribusi-news/$id': typeof AuthenticatedAksiDistribusiNewsIdRoute
   '/_authenticated/aksi/distribusi-sosial/$id': typeof AuthenticatedAksiDistribusiSosialIdRoute
@@ -347,7 +347,6 @@ export interface FileRouteTypes {
     | '/arsip'
     | '/dampak'
     | '/situasi'
-    | '/situasi/sumber-data'
     | '/strategi'
     | '/administrasi/akun-sosial'
     | '/aksi/distribusi-news'
@@ -356,11 +355,11 @@ export interface FileRouteTypes {
     | '/aksi/persetujuan'
     | '/aksi/produksi'
     | '/situasi/$slug'
+    | '/situasi/sumber-data'
     | '/strategi/$slug'
     | '/administrasi/'
     | '/aksi/'
     | '/situasi/'
-    | '/situasi/sumber-data'
     | '/strategi/'
     | '/aksi/distribusi-news/$id'
     | '/aksi/distribusi-sosial/$id'
@@ -382,6 +381,7 @@ export interface FileRouteTypes {
     | '/'
     | '/administrasi/akun-sosial'
     | '/aksi/kalender-tugas'
+    | '/situasi/sumber-data'
     | '/strategi/$slug'
     | '/administrasi'
     | '/aksi'
@@ -417,11 +417,11 @@ export interface FileRouteTypes {
     | '/_authenticated/aksi/persetujuan'
     | '/_authenticated/aksi/produksi'
     | '/_authenticated/situasi/$slug'
+    | '/_authenticated/situasi/sumber-data'
     | '/_authenticated/strategi/$slug'
     | '/_authenticated/administrasi/'
     | '/_authenticated/aksi/'
     | '/_authenticated/situasi/'
-    | '/_authenticated/situasi/sumber-data'
     | '/_authenticated/strategi/'
     | '/_authenticated/aksi/distribusi-news/$id'
     | '/_authenticated/aksi/distribusi-sosial/$id'
@@ -570,18 +570,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSituasiIndexRouteImport
       parentRoute: typeof AuthenticatedSituasiRoute
     }
-    '/_authenticated/situasi/sumber-data': {
-      id: '/_authenticated/situasi/sumber-data'
-      path: '/sumber-data'
-      fullPath: '/situasi/sumber-data'
-      preLoaderRoute: typeof AuthenticatedSituasiSumberDataRouteImport
-      parentRoute: typeof AuthenticatedSituasiRoute
-    }
     '/_authenticated/situasi/$slug': {
       id: '/_authenticated/situasi/$slug'
       path: '/$slug'
       fullPath: '/situasi/$slug'
       preLoaderRoute: typeof AuthenticatedSituasiSlugRouteImport
+      parentRoute: typeof AuthenticatedSituasiRoute
+    }
+    '/_authenticated/situasi/sumber-data': {
+      id: '/_authenticated/situasi/sumber-data'
+      path: '/sumber-data'
+      fullPath: '/situasi/sumber-data'
+      preLoaderRoute: typeof AuthenticatedSituasiSumberDataRouteImport
       parentRoute: typeof AuthenticatedSituasiRoute
     }
     '/_authenticated/strategi/': {
@@ -821,14 +821,14 @@ const AuthenticatedSituasiSlugRouteWithChildren =
 
 interface AuthenticatedSituasiRouteChildren {
   AuthenticatedSituasiSlugRoute: typeof AuthenticatedSituasiSlugRouteWithChildren
-  AuthenticatedSituasiIndexRoute: typeof AuthenticatedSituasiIndexRoute
   AuthenticatedSituasiSumberDataRoute: typeof AuthenticatedSituasiSumberDataRoute
+  AuthenticatedSituasiIndexRoute: typeof AuthenticatedSituasiIndexRoute
 }
 
 const AuthenticatedSituasiRouteChildren: AuthenticatedSituasiRouteChildren = {
   AuthenticatedSituasiSlugRoute: AuthenticatedSituasiSlugRouteWithChildren,
-  AuthenticatedSituasiIndexRoute: AuthenticatedSituasiIndexRoute,
   AuthenticatedSituasiSumberDataRoute: AuthenticatedSituasiSumberDataRoute,
+  AuthenticatedSituasiIndexRoute: AuthenticatedSituasiIndexRoute,
 }
 
 const AuthenticatedSituasiRouteWithChildren =

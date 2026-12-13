@@ -19,7 +19,12 @@ const inputSchema = z.object({
 const outputSchema = z.object({ caption: z.string().trim().min(1).max(10000) }).strict();
 
 const limits: Record<z.infer<typeof inputSchema>["platform"], number> = {
-  X: 280, Instagram: 2200, TikTok: 2200, Facebook: 5000, Threads: 500, YouTube: 5000,
+  X: 280,
+  Instagram: 2200,
+  TikTok: 2200,
+  Facebook: 5000,
+  Threads: 500,
+  YouTube: 5000,
 };
 
 export const generateSocialCaption = createServerFn({ method: "POST" })
@@ -27,7 +32,10 @@ export const generateSocialCaption = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => inputSchema.parse(input))
   .handler(async ({ data }) => {
     const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) throw new Error("AI belum dikonfigurasi. Tambahkan GEMINI_API_KEY pada environment server Vercel.");
+    if (!apiKey)
+      throw new Error(
+        "AI belum dikonfigurasi. Tambahkan GEMINI_API_KEY pada environment server Vercel.",
+      );
     const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
     const fallback = [
       "Anda adalah editor media sosial informasi publik Indonesia. Tulis satu draft caption yang siap ditinjau editor manusia.",
@@ -43,35 +51,65 @@ export const generateSocialCaption = createServerFn({ method: "POST" })
       `Arahan editor: ${data.direction || "Tidak ada arahan tambahan"}.`,
       `Ini variasi ke-${data.previousVariant + 1}; buat susunan kalimat berbeda tanpa mengubah fakta.`,
     ].join("\n\n");
-    const prompt = await getWorkspacePrompt("Distribusi Sosial", {
-      theme: data.assetTitle,
-      message: data.message || data.headline || "Pesan utama tidak tersedia",
-      points: data.facts,
-      style: [data.direction || "ringkas, faktual, sesuai platform"],
-      audience: data.purpose.join(", "),
-      channels: [`${data.platform} (${data.handle})`, `batas ${limits[data.platform]} karakter`],
-    }, fallback);
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: "Tulis caption media sosial faktual dan bertanggung jawab. Jangan mengarang fakta." }] },
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: "text/plain", temperature: 0.6 },
-      }),
-      signal: AbortSignal.timeout(45000),
-    });
+    const prompt = await getWorkspacePrompt(
+      "Distribusi Sosial",
+      {
+        theme: data.assetTitle,
+        message: data.message || data.headline || "Pesan utama tidak tersedia",
+        points: data.facts,
+        style: [data.direction || "ringkas, faktual, sesuai platform"],
+        audience: data.purpose.join(", "),
+        channels: [`${data.platform} (${data.handle})`, `batas ${limits[data.platform]} karakter`],
+      },
+      fallback,
+    );
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [
+              {
+                text: "Tulis caption media sosial faktual dan bertanggung jawab. Jangan mengarang fakta.",
+              },
+            ],
+          },
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: "text/plain", temperature: 0.6 },
+        }),
+        signal: AbortSignal.timeout(45000),
+      },
+    );
     if (!response.ok) {
       console.error("[Social AI] Gemini request failed", { status: response.status });
-      throw new Error(response.status === 429 ? "Batas penggunaan Gemini tercapai. Coba lagi nanti." : "AI gagal membuat caption. Periksa konfigurasi Gemini dan coba lagi.");
+      throw new Error(
+        response.status === 429
+          ? "Batas penggunaan Gemini tercapai. Coba lagi nanti."
+          : "AI gagal membuat caption. Periksa konfigurasi Gemini dan coba lagi.",
+      );
     }
     const payload: unknown = await response.json();
-    const envelope = z.object({
-      candidates: z.array(z.object({ content: z.object({ parts: z.array(z.object({ text: z.string() })) }) }).passthrough()).min(1),
-    }).passthrough().parse(payload);
-    const raw = envelope.candidates[0]?.content.parts.map((part) => part.text).join("").trim();
+    const envelope = z
+      .object({
+        candidates: z
+          .array(
+            z
+              .object({ content: z.object({ parts: z.array(z.object({ text: z.string() })) }) })
+              .passthrough(),
+          )
+          .min(1),
+      })
+      .passthrough()
+      .parse(payload);
+    const raw = envelope.candidates[0]?.content.parts
+      .map((part) => part.text)
+      .join("")
+      .trim();
     if (!raw) throw new Error("AI mengembalikan caption kosong. Silakan coba lagi.");
     const caption = outputSchema.parse({ caption: raw }).caption;
-    if (data.platform === "X" && caption.length > limits.X) throw new Error("Caption AI melebihi batas karakter X. Silakan generate ulang.");
+    if (data.platform === "X" && caption.length > limits.X)
+      throw new Error("Caption AI melebihi batas karakter X. Silakan generate ulang.");
     return { caption };
   });

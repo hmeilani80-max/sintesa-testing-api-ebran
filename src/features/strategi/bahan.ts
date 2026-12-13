@@ -2,9 +2,19 @@
 // Pure, deterministic builder: tidak ada randomness, tidak ada keputusan final AI (mis. juru bicara).
 
 export type PesanTanggapan = { kind: "Utama" | "Klarifikasi" | "Pendukung"; text: string };
-export type FaktaPendukung = { pesan: "Utama" | "Klarifikasi" | "Pendukung"; fakta: string; sumber: string };
+export type FaktaPendukung = {
+  pesan: "Utama" | "Klarifikasi" | "Pendukung";
+  fakta: string;
+  sumber: string;
+};
 export type FaqItem = { question: string; answer: string };
-export type JuruBicara = { nama: string; jabatan: string; unit: string; statusPenetapan: string; materi: string[] };
+export type JuruBicara = {
+  nama: string;
+  jabatan: string;
+  unit: string;
+  statusPenetapan: string;
+  materi: string[];
+};
 
 export type BahanTanggapan = {
   pesan: PesanTanggapan[];
@@ -41,9 +51,18 @@ export const BELUM_DITETAPKAN_SPOKESPERSON: JuruBicara = {
 export function buildBahanTanggapan(input: BahanInput): BahanTanggapan {
   const verified = input.verifiedFacts[0] ?? "belum ada fakta yang terverifikasi secara independen";
   const pesan: PesanTanggapan[] = [
-    { kind: "Utama", text: `Materi komunikasi mengenai ${input.title} perlu merujuk pada sumber yang dapat ditelusuri dan diverifikasi sebelum dipublikasikan.` },
-    { kind: "Klarifikasi", text: `Narasi "${input.narrative}" tercatat dalam observasi, tetapi belum diverifikasi secara independen. Hindari menyatakan benar atau salah sebelum tersedia konfirmasi dari sumber primer.` },
-    { kind: "Pendukung", text: `Cantumkan pembaruan resmi dan wilayah terdampak hanya setelah dikonfirmasi oleh instansi atau sumber berwenang. Wilayah target strategi (${input.regions}) tidak otomatis merupakan wilayah terdampak.` },
+    {
+      kind: "Utama",
+      text: `Materi komunikasi mengenai ${input.title} perlu merujuk pada sumber yang dapat ditelusuri dan diverifikasi sebelum dipublikasikan.`,
+    },
+    {
+      kind: "Klarifikasi",
+      text: `Narasi "${input.narrative}" tercatat dalam observasi, tetapi belum diverifikasi secara independen. Hindari menyatakan benar atau salah sebelum tersedia konfirmasi dari sumber primer.`,
+    },
+    {
+      kind: "Pendukung",
+      text: `Cantumkan pembaruan resmi dan wilayah terdampak hanya setelah dikonfirmasi oleh instansi atau sumber berwenang. Wilayah target strategi (${input.regions}) tidak otomatis merupakan wilayah terdampak.`,
+    },
   ];
 
   const talkingPoints = [
@@ -61,9 +80,20 @@ export function buildBahanTanggapan(input: BahanInput): BahanTanggapan {
   }));
 
   const faq: FaqItem[] = [
-    { question: `Apakah ${input.title} akan meluas ke wilayah lain?`, answer: `Perluasan belum dapat disimpulkan dari observasi yang tersedia. Wilayah target strategi (${input.regions}) bukan bukti persebaran aktual.` },
-    { question: "Apakah informasi yang beredar di media sosial dapat dipastikan kebenarannya?", answer: "Setiap item perlu diperiksa terhadap sumber primer atau konfirmasi resmi; data observasi saja tidak cukup untuk memastikan kebenarannya." },
-    { question: "Apa langkah yang sedang dilakukan pemerintah?", answer: "Langkah instansi terkait harus dikonfirmasi melalui pernyataan atau kanal resmi sebelum dicantumkan sebagai tindakan yang telah dilakukan." },
+    {
+      question: `Apakah ${input.title} akan meluas ke wilayah lain?`,
+      answer: `Perluasan belum dapat disimpulkan dari observasi yang tersedia. Wilayah target strategi (${input.regions}) bukan bukti persebaran aktual.`,
+    },
+    {
+      question: "Apakah informasi yang beredar di media sosial dapat dipastikan kebenarannya?",
+      answer:
+        "Setiap item perlu diperiksa terhadap sumber primer atau konfirmasi resmi; data observasi saja tidak cukup untuk memastikan kebenarannya.",
+    },
+    {
+      question: "Apa langkah yang sedang dilakukan pemerintah?",
+      answer:
+        "Langkah instansi terkait harus dikonfirmasi melalui pernyataan atau kanal resmi sebelum dicantumkan sebagai tindakan yang telah dilakukan.",
+    },
   ];
 
   return { pesan, talkingPoints, fakta, faq, juruBicara: { ...BELUM_DITETAPKAN_SPOKESPERSON } };

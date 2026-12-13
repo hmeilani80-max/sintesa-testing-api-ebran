@@ -1,9 +1,25 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { getActionPlan, getChannelApproach, slugify, type Strategy, type StrategyTask } from "./data";
-import { loadStrategies, loadStrategyHandoffs, saveStrategy, saveStrategyHandoff } from "./repository";
+import {
+  getActionPlan,
+  getChannelApproach,
+  slugify,
+  type Strategy,
+  type StrategyTask,
+} from "./data";
+import {
+  loadStrategies,
+  loadStrategyHandoffs,
+  saveStrategy,
+  saveStrategyHandoff,
+} from "./repository";
 
-type Handoff = { strategySlug: string; title: string; situationName?: string | undefined; tasks: StrategyTask[] };
+type Handoff = {
+  strategySlug: string;
+  title: string;
+  situationName?: string | undefined;
+  tasks: StrategyTask[];
+};
 
 type Value = {
   strategies: Strategy[];
@@ -17,7 +33,8 @@ type Value = {
 
 // Keep one context instance across hot reloads so the root provider and pages always match.
 const g = globalThis as unknown as { __spektraStrategyCtx?: React.Context<Value | undefined> };
-const Ctx = g.__spektraStrategyCtx ?? (g.__spektraStrategyCtx = createContext<Value | undefined>(undefined));
+const Ctx =
+  g.__spektraStrategyCtx ?? (g.__spektraStrategyCtx = createContext<Value | undefined>(undefined));
 
 export function StrategyProvider({ children }: { children: ReactNode }) {
   const [strategies, setStrategies] = useState<Strategy[]>([]);
@@ -40,8 +57,12 @@ export function StrategyProvider({ children }: { children: ReactNode }) {
         setHandoffs([]);
         setError(cause instanceof Error ? cause.message : "Gagal memuat Strategi dari Supabase.");
       })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const addStrategy = async (s: Omit<Strategy, "slug" | "status" | "updated">) => {
@@ -64,7 +85,7 @@ export function StrategyProvider({ children }: { children: ReactNode }) {
     const updated: Strategy = { ...current, ...patch, updated: "Baru saja" };
     try {
       await saveStrategy(updated);
-      setStrategies((items) => items.map((item) => item.slug === slug ? updated : item));
+      setStrategies((items) => items.map((item) => (item.slug === slug ? updated : item)));
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Gagal memperbarui Strategi.");
@@ -75,11 +96,24 @@ export function StrategyProvider({ children }: { children: ReactNode }) {
   const sendToAction = async (slug: string) => {
     const strategy = strategies.find((item) => item.slug === slug);
     if (!strategy) throw new Error("Strategi tidak ditemukan.");
-    const tasks = getActionPlan(strategy.approach ? approachPlatforms(strategy.approach, strategy.platforms) : strategy.platforms);
+    const tasks = getActionPlan(
+      strategy.approach
+        ? approachPlatforms(strategy.approach, strategy.platforms)
+        : strategy.platforms,
+    );
     try {
       await saveStrategyHandoff(strategy, tasks);
-      setStrategies((items) => items.map((item) => item.slug === slug ? { ...item, status: "Diteruskan ke Aksi", updated: "Baru saja" } : item));
-      setHandoffs((items) => [{ strategySlug: slug, title: strategy.title, situationName: strategy.situationName, tasks }, ...items.filter((item) => item.strategySlug !== slug)]);
+      setStrategies((items) =>
+        items.map((item) =>
+          item.slug === slug
+            ? { ...item, status: "Diteruskan ke Aksi", updated: "Baru saja" }
+            : item,
+        ),
+      );
+      setHandoffs((items) => [
+        { strategySlug: slug, title: strategy.title, situationName: strategy.situationName, tasks },
+        ...items.filter((item) => item.strategySlug !== slug),
+      ]);
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Gagal meneruskan Strategi ke Aksi.");
@@ -87,7 +121,10 @@ export function StrategyProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const value = useMemo<Value>(() => ({ strategies, handoffs, loading, error, addStrategy, updateStrategy, sendToAction }), [strategies, handoffs, loading, error]);
+  const value = useMemo<Value>(
+    () => ({ strategies, handoffs, loading, error, addStrategy, updateStrategy, sendToAction }),
+    [strategies, handoffs, loading, error],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -95,7 +132,10 @@ export function StrategyProvider({ children }: { children: ReactNode }) {
 export function approachPlatforms(approach: string, platforms: string[]) {
   if (approach === getChannelApproach(platforms)) return platforms;
   if (approach === "News-led") return ["News"];
-  if (approach === "Social-led") return platforms.filter((p) => p !== "News").length ? platforms.filter((p) => p !== "News") : ["X", "TikTok"];
+  if (approach === "Social-led")
+    return platforms.filter((p) => p !== "News").length
+      ? platforms.filter((p) => p !== "News")
+      : ["X", "TikTok"];
   return Array.from(new Set(["News", ...platforms, "X"]));
 }
 

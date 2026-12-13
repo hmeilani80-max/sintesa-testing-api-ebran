@@ -27,7 +27,9 @@ function fromRow(row: StrategyRow): Strategy {
     situationSlug: row.situation_slug ?? undefined,
     situationName: row.situation_name ?? undefined,
     status: row.status,
-    updated: new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(new Date(row.updated_at)),
+    updated: new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short" }).format(
+      new Date(row.updated_at),
+    ),
     objective: row.objective ?? "",
     context: row.context ?? undefined,
     audience: row.audience ?? undefined,
@@ -50,7 +52,9 @@ export async function loadStrategies(): Promise<Strategy[]> {
   void user;
   const { data, error } = await db
     .from("strategi_strategies")
-    .select("slug,title,source,situation_slug,situation_name,status,objective,context,audience,region,platforms,approach,updated_at")
+    .select(
+      "slug,title,source,situation_slug,situation_name,status,objective,context,audience,region,platforms,approach,updated_at",
+    )
     .is("archived_at", null)
     .order("updated_at", { ascending: false });
   if (error) throw error;
@@ -59,26 +63,32 @@ export async function loadStrategies(): Promise<Strategy[]> {
 
 export async function saveStrategy(strategy: Strategy): Promise<void> {
   const user = await requireUser();
-  const { error } = await db.from("strategi_strategies").upsert({
-    slug: strategy.slug,
-    title: strategy.title,
-    source: strategy.source,
-    situation_slug: strategy.situationSlug ?? null,
-    situation_name: strategy.situationName ?? null,
-    status: strategy.status,
-    objective: strategy.objective,
-    context: strategy.context ?? null,
-    audience: strategy.audience ?? null,
-    region: strategy.region ?? null,
-    platforms: strategy.platforms,
-    approach: strategy.approach ?? null,
-    updated_by: user.id,
-    updated_at: new Date().toISOString(),
-  }, { onConflict: "slug" });
+  const { error } = await db.from("strategi_strategies").upsert(
+    {
+      slug: strategy.slug,
+      title: strategy.title,
+      source: strategy.source,
+      situation_slug: strategy.situationSlug ?? null,
+      situation_name: strategy.situationName ?? null,
+      status: strategy.status,
+      objective: strategy.objective,
+      context: strategy.context ?? null,
+      audience: strategy.audience ?? null,
+      region: strategy.region ?? null,
+      platforms: strategy.platforms,
+      approach: strategy.approach ?? null,
+      updated_by: user.id,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "slug" },
+  );
   if (error) throw error;
 }
 
-export async function saveStrategyHandoff(strategy: Strategy, tasks: StrategyTask[]): Promise<void> {
+export async function saveStrategyHandoff(
+  strategy: Strategy,
+  tasks: StrategyTask[],
+): Promise<void> {
   await requireUser();
   const { error } = await db.rpc("persist_strategi_handoff", {
     p_strategy_slug: strategy.slug,
@@ -92,21 +102,27 @@ export async function saveStrategyHandoff(strategy: Strategy, tasks: StrategyTas
   if (error) throw error;
 }
 
-export async function loadStrategyHandoffs(): Promise<{ strategySlug: string; title: string; situationName?: string; tasks: StrategyTask[] }[]> {
+export async function loadStrategyHandoffs(): Promise<
+  { strategySlug: string; title: string; situationName?: string; tasks: StrategyTask[] }[]
+> {
   await requireUser();
   const { data, error } = await db
     .from("strategi_action_handoffs")
     .select("tasks,metadata,created_at")
     .order("created_at", { ascending: false });
   if (error) throw error;
-  const latest = new Map<string, { strategySlug: string; title: string; situationName?: string; tasks: StrategyTask[] }>();
+  const latest = new Map<
+    string,
+    { strategySlug: string; title: string; situationName?: string; tasks: StrategyTask[] }
+  >();
   for (const row of data ?? []) {
     const slug = row.metadata?.strategy_slug;
     if (typeof slug !== "string" || latest.has(slug)) continue;
     latest.set(slug, {
       strategySlug: slug,
       title: typeof row.metadata?.title === "string" ? row.metadata.title : slug,
-      situationName: typeof row.metadata?.situation_name === "string" ? row.metadata.situation_name : undefined,
+      situationName:
+        typeof row.metadata?.situation_name === "string" ? row.metadata.situation_name : undefined,
       tasks: Array.isArray(row.tasks) ? row.tasks : [],
     });
   }

@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { generateProductionContent } from "./ai-writer.functions";
 import { generateSocialCaption } from "./social-ai.functions";
@@ -8,8 +16,23 @@ import { saveProductionItem } from "./production.functions";
 
 import { field, useCloudState } from "@/hooks/use-cloud-state";
 import {
-  applyDecision, applySubmit, buildItems, canSubmit, invalidateApproval, initialOrders, initialProductions,
-  type ApprovalStatus, type Campaign, type ChannelOrder, type HistoryEntry, type NewsOrder, type NewsStatus, type OutputType, type ProductionBrief, type ProductionContent, type ProductionItem,
+  applyDecision,
+  applySubmit,
+  buildItems,
+  canSubmit,
+  invalidateApproval,
+  initialOrders,
+  initialProductions,
+  type ApprovalStatus,
+  type Campaign,
+  type ChannelOrder,
+  type HistoryEntry,
+  type NewsOrder,
+  type NewsStatus,
+  type OutputType,
+  type ProductionBrief,
+  type ProductionContent,
+  type ProductionItem,
 } from "./data";
 import {
   advanceExecution,
@@ -24,10 +47,7 @@ import {
   type SocialAccount,
 } from "./sosial";
 
-export type ApprovalKind =
-  | "Konten"
-  | "Distribusi Sosial"
-  | "Distribusi News";
+export type ApprovalKind = "Konten" | "Distribusi Sosial" | "Distribusi News";
 
 export type ApprovalRef = {
   kind: ApprovalKind;
@@ -55,11 +75,7 @@ export type LogEntry = {
 
 export type Origin = Pick<
   ProductionItem,
-  | "source"
-  | "strategySlug"
-  | "strategyTitle"
-  | "situationSlug"
-  | "situationName"
+  "source" | "strategySlug" | "strategyTitle" | "situationSlug" | "situationName"
 >;
 
 type Value = {
@@ -69,31 +85,17 @@ type Value = {
   queue: QueueItem[];
   log: LogEntry[];
 
-  createProductions: (
-    brief: ProductionBrief,
-    types: OutputType[],
-    origin: Origin,
-  ) => string[];
+  createProductions: (brief: ProductionBrief, types: OutputType[], origin: Origin) => string[];
 
-  generate: (
-    id: string,
-    settings?: Partial<ProductionContent>,
-  ) => void;
+  generate: (id: string, settings?: Partial<ProductionContent>) => void;
 
   saveContent: (id: string, content: ProductionContent) => void;
   submit: (id: string) => void;
 
-  decide: (
-    ref: ApprovalRef,
-    decision: Exclude<ApprovalStatus, "Menunggu">,
-    note?: string,
-  ) => void;
+  decide: (ref: ApprovalRef, decision: Exclude<ApprovalStatus, "Menunggu">, note?: string) => void;
 
   createCampaign: (
-    c: Omit<
-      Campaign,
-      "id" | "status" | "approval" | "history" | "approvals"
-    >,
+    c: Omit<Campaign, "id" | "status" | "approval" | "history" | "approvals">,
     submit: boolean,
   ) => string;
 
@@ -106,23 +108,14 @@ type Value = {
 
   createOrder: (
     o: Omit<NewsOrder, "id" | "status" | "approval" | "channels"> & {
-      channels: (
-        | string
-        | ChannelOrder
-        | { channel: string; schedule: string }
-      )[];
+      channels: (string | ChannelOrder | { channel: string; schedule: string })[];
     },
   ) => string;
 
   submitOrder: (id: string) => void;
   sendOrder: (id: string) => boolean;
 
-  setChannel: (
-    id: string,
-    channel: string,
-    status: NewsStatus,
-    url?: string,
-  ) => void;
+  setChannel: (id: string, channel: string, status: NewsStatus, url?: string) => void;
 
   accounts: SocialAccount[];
   setAccountConnection: (id: string, status: AccountStatus) => void;
@@ -136,16 +129,13 @@ const g = globalThis as unknown as {
 };
 
 const Ctx =
-  g.__spektraAksiCtx ??
-  (g.__spektraAksiCtx = createContext<Value | undefined>(undefined));
+  g.__spektraAksiCtx ?? (g.__spektraAksiCtx = createContext<Value | undefined>(undefined));
 
 const now = () =>
   new Date().toLocaleTimeString("id-ID", {
     hour: "2-digit",
     minute: "2-digit",
   });
-
-
 
 export function AksiProvider({ children }: { children: ReactNode }) {
   const [cloud, setCloud] = useCloudState("aksi", {
@@ -165,7 +155,9 @@ export function AksiProvider({ children }: { children: ReactNode }) {
   const [databaseReady, setDatabaseReady] = useState(false);
   const [campaignsRelationalReady, setCampaignsRelationalReady] = useState(false);
   const campaignSyncInFlight = useRef(false);
-  const pendingCampaignSync = useRef<{ campaigns: Campaign[]; accounts: SocialAccount[] } | null>(null);
+  const pendingCampaignSync = useRef<{ campaigns: Campaign[]; accounts: SocialAccount[] } | null>(
+    null,
+  );
   const productionsRef = useRef(productions);
   const databaseReadyRef = useRef(databaseReady);
   const activeLumaPolls = useRef(new Set<string>());
@@ -174,9 +166,9 @@ export function AksiProvider({ children }: { children: ReactNode }) {
 
   // Tracks the result of the relational database read.
   // This flag does not trigger writes to Supabase.
-  const [databaseLoadStatus, setDatabaseLoadStatus] = useState<
-    "loading" | "loaded" | "error"
-  >("loading");
+  const [databaseLoadStatus, setDatabaseLoadStatus] = useState<"loading" | "loaded" | "error">(
+    "loading",
+  );
 
   // Load relational Produksi records only.
   // Never upsert the entire frontend state during initialization.
@@ -195,12 +187,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
 
         const restored = (data ?? [])
           .map((row) => row.snapshot as unknown as ProductionItem)
-          .filter(
-            (item) =>
-              item &&
-              typeof item.id === "string" &&
-              typeof item.title === "string",
-          );
+          .filter((item) => item && typeof item.id === "string" && typeof item.title === "string");
 
         // An empty database must remain empty.
         // Do not replace it with demo productions.
@@ -214,10 +201,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
       } catch (error) {
         if (cancelled) return;
 
-        console.error(
-          "[Produksi] Gagal memuat database relasional.",
-          error,
-        );
+        console.error("[Produksi] Gagal memuat database relasional.", error);
 
         // Do not write fallback/demo data to the relational database.
         setDatabaseLoadStatus("error");
@@ -248,7 +232,9 @@ export function AksiProvider({ children }: { children: ReactNode }) {
       }
     }
     void loadCampaigns();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Keep relational parent/target/post/approval/history records in sync with campaign edits.
@@ -287,7 +273,12 @@ export function AksiProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const timer = setInterval(() => {
       if (!databaseReadyRef.current) return;
-      const jobs = productionsRef.current.filter((item) => item.type === "Infografis" && item.status === "Generating" && item.content.assetGenerationId);
+      const jobs = productionsRef.current.filter(
+        (item) =>
+          item.type === "Infografis" &&
+          item.status === "Generating" &&
+          item.content.assetGenerationId,
+      );
       for (const item of jobs) {
         const generationId = item.content.assetGenerationId!;
         if (activeLumaPolls.current.has(generationId)) continue;
@@ -296,32 +287,77 @@ export function AksiProvider({ children }: { children: ReactNode }) {
           try {
             const status = await getLumaInfographicStatus({ data: { generationId } });
             const current = productionsRef.current.find((candidate) => candidate.id === item.id);
-            if (!current || current.status !== "Generating" || current.content.assetGenerationId !== generationId) return;
+            if (
+              !current ||
+              current.status !== "Generating" ||
+              current.content.assetGenerationId !== generationId
+            )
+              return;
             if (status.state === "completed" && status.assetUrl) {
               const version = current.version + 1;
               const points = current.brief.points.filter(Boolean).slice(0, 6);
               const next: ProductionItem = {
                 ...invalidateApproval(current, now(), current.version, version),
-                status: "Generated", approval: current.approval === "Disetujui" ? null : current.approval,
-                version, variant: current.version === 0 ? 0 : current.variant + 1,
-                content: { ...current.content, headline: current.title, subtitle: "", lead: current.brief.message, body: "", tags: [], slides: [],
-                  highlights: points.map((point) => ({ value: "•", label: point })), caption: current.brief.message, duration: 0, format: "9:16",
-                  voiceOver: false, voice: "Informatif", transcript: "", assetUrl: status.assetUrl, assetGenerationId: generationId },
-                history: [...current.history, { version, label: current.version === 0 ? "Generated" : "Regenerated", at: now() }],
+                status: "Generated",
+                approval: current.approval === "Disetujui" ? null : current.approval,
+                version,
+                variant: current.version === 0 ? 0 : current.variant + 1,
+                content: {
+                  ...current.content,
+                  headline: current.title,
+                  subtitle: "",
+                  lead: current.brief.message,
+                  body: "",
+                  tags: [],
+                  slides: [],
+                  highlights: points.map((point) => ({ value: "•", label: point })),
+                  caption: current.brief.message,
+                  duration: 0,
+                  format: "9:16",
+                  voiceOver: false,
+                  voice: "Informatif",
+                  transcript: "",
+                  assetUrl: status.assetUrl,
+                  assetGenerationId: generationId,
+                },
+                history: [
+                  ...current.history,
+                  {
+                    version,
+                    label: current.version === 0 ? "Generated" : "Regenerated",
+                    at: now(),
+                  },
+                ],
                 updated: "Baru saja",
               };
               await saveProductionItem({ data: next });
-              setProductions((items) => items.map((candidate) => candidate.id === current.id ? next : candidate));
+              setProductions((items) =>
+                items.map((candidate) => (candidate.id === current.id ? next : candidate)),
+              );
               audit(`${next.title} v${version} berhasil dibuat oleh Luma AI`);
             } else if (status.state === "failed") {
-              const { assetGenerationId: _jobId, assetUrl: _assetUrl, ...cleanContent } = current.content;
-              const failed: ProductionItem = { ...current, status: "Draft", content: cleanContent, updated: "Gagal dibuat" };
+              const {
+                assetGenerationId: _jobId,
+                assetUrl: _assetUrl,
+                ...cleanContent
+              } = current.content;
+              const failed: ProductionItem = {
+                ...current,
+                status: "Draft",
+                content: cleanContent,
+                updated: "Gagal dibuat",
+              };
               await saveProductionItem({ data: failed });
-              setProductions((items) => items.map((candidate) => candidate.id === current.id ? failed : candidate));
+              setProductions((items) =>
+                items.map((candidate) => (candidate.id === current.id ? failed : candidate)),
+              );
               audit(`Generasi Luma untuk ${current.title} gagal; item dikembalikan ke Draft.`);
             }
           } catch (error) {
-            console.error("[Produksi] Luma status polling failed", { id: item.id, message: error instanceof Error ? error.message : "unknown" });
+            console.error("[Produksi] Luma status polling failed", {
+              id: item.id,
+              message: error instanceof Error ? error.message : "unknown",
+            });
           } finally {
             activeLumaPolls.current.delete(generationId);
           }
@@ -337,11 +373,21 @@ export function AksiProvider({ children }: { children: ReactNode }) {
   const setAccounts = field(setCloud, "accounts");
   const setLog = field(setCloud, "log");
   const audit = (text: string) => setLog((cur) => [{ at: now(), text }, ...cur].slice(0, 30));
-  const patch = (id: string, fn: (p: ProductionItem) => ProductionItem) => setProductions((cur) => cur.map((p) => (p.id === id ? { ...fn(p), updated: "Baru saja" } : p)));
-  const editCampaign = (id: string, fn: (c: Campaign) => Campaign) => setCampaigns((cur) => cur.map((c) => (c.id === id ? fn(c) : c)));
-  const hist = (p: ProductionItem, label: HistoryEntry["label"], version = p.version): HistoryEntry[] => [...p.history, { version, label, at: now() }];
+  const patch = (id: string, fn: (p: ProductionItem) => ProductionItem) =>
+    setProductions((cur) => cur.map((p) => (p.id === id ? { ...fn(p), updated: "Baru saja" } : p)));
+  const editCampaign = (id: string, fn: (c: Campaign) => Campaign) =>
+    setCampaigns((cur) => cur.map((c) => (c.id === id ? fn(c) : c)));
+  const hist = (
+    p: ProductionItem,
+    label: HistoryEntry["label"],
+    version = p.version,
+  ): HistoryEntry[] => [...p.history, { version, label, at: now() }];
 
-  const runGeneration = async (id: string, settings?: Partial<ProductionContent>, suppliedItem?: ProductionItem) => {
+  const runGeneration = async (
+    id: string,
+    settings?: Partial<ProductionContent>,
+    suppliedItem?: ProductionItem,
+  ) => {
     const current = suppliedItem ?? productions.find((item) => item.id === id);
     if (!current) return;
     patch(id, (p) => ({ ...p, status: "Generating" }));
@@ -349,43 +395,70 @@ export function AksiProvider({ children }: { children: ReactNode }) {
       // No local/dummy fallback: a missing or failed Gemini configuration must fail visibly.
       // Infografis uses Luma as an asynchronous job; do not mark it Generated before the asset exists.
       if (current.type === "Infografis") {
-        const job = await startLumaInfographic({ data: {
-          title: current.title, theme: current.brief.theme, message: current.brief.message,
-          points: current.brief.points, style: current.brief.style,
-          audience: current.brief.audience, region: current.brief.region,
-        } });
+        const job = await startLumaInfographic({
+          data: {
+            title: current.title,
+            theme: current.brief.theme,
+            message: current.brief.message,
+            points: current.brief.points,
+            style: current.brief.style,
+            audience: current.brief.audience,
+            region: current.brief.region,
+          },
+        });
         const pending: ProductionItem = {
-          ...current, status: "Generating",
-          content: { ...current.content, headline: current.title, lead: current.brief.message,
-            caption: current.brief.message, format: "9:16", voiceOver: false, duration: 0,
-            assetGenerationId: job.generationId, assetUrl: undefined },
+          ...current,
+          status: "Generating",
+          content: {
+            ...current.content,
+            headline: current.title,
+            lead: current.brief.message,
+            caption: current.brief.message,
+            format: "9:16",
+            voiceOver: false,
+            duration: 0,
+            assetGenerationId: job.generationId,
+            assetUrl: undefined,
+          },
           updated: "Luma AI sedang membuat visual",
         };
         await saveProductionItem({ data: pending });
-        setProductions((items) => items.map((item) => item.id === id ? pending : item));
+        setProductions((items) => items.map((item) => (item.id === id ? pending : item)));
         audit(`${current.title}: job visual Luma ${job.generationId} dimulai`);
         return;
       }
       // No local/dummy fallback: a missing or failed Gemini configuration must fail visibly.
-      const aiContent = await generateProductionContent({ data: { type: current.type, brief: current.brief } });
+      const aiContent = await generateProductionContent({
+        data: { type: current.type, brief: current.brief },
+      });
       const variant = current.version === 0 ? 0 : current.variant + 1;
       const version = current.version + 1;
       const content: ProductionContent = { ...aiContent, ...settings };
       const next: ProductionItem = {
         ...invalidateApproval(current, now(), current.version, version),
-        status: "Generated", approval: current.approval === "Disetujui" ? null : current.approval,
-        variant, version, content,
-        history: [...current.history, { version, label: current.version === 0 ? "Generated" : "Regenerated", at: now() }],
+        status: "Generated",
+        approval: current.approval === "Disetujui" ? null : current.approval,
+        variant,
+        version,
+        content,
+        history: [
+          ...current.history,
+          { version, label: current.version === 0 ? "Generated" : "Regenerated", at: now() },
+        ],
         updated: "Baru saja",
       };
       // Persist before presenting the item as successfully generated.
       await saveProductionItem({ data: next });
-      setProductions((items) => items.map((item) => item.id === id ? next : item));
-      audit(`${next.title} v${version} berhasil dibuat oleh ${next.type === "Infografis" ? "Luma AI" : "Gemini AI"}`);
+      setProductions((items) => items.map((item) => (item.id === id ? next : item)));
+      audit(
+        `${next.title} v${version} berhasil dibuat oleh ${next.type === "Infografis" ? "Luma AI" : "Gemini AI"}`,
+      );
     } catch (error) {
       console.error("[Produksi] AI generation/persistence failed", error);
       patch(id, (p) => ({ ...p, status: "Draft" }));
-      audit(`Generate ${current.title} gagal; konten tidak ditandai Generated. Periksa konfigurasi AI atau koneksi database.`);
+      audit(
+        `Generate ${current.title} gagal; konten tidak ditandai Generated. Periksa konfigurasi AI atau koneksi database.`,
+      );
       throw error;
     }
   };
@@ -393,11 +466,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Value>(() => {
     const queue: QueueItem[] = [];
 
-    const meta = (item: {
-      submittedBy?: string;
-      submittedAt?: string;
-      submittedDay?: string;
-    }) => ({
+    const meta = (item: { submittedBy?: string; submittedAt?: string; submittedDay?: string }) => ({
       submittedBy: item.submittedBy ?? "—",
       submittedAt: item.submittedAt ?? "—",
       submittedDay: item.submittedDay ?? "Hari ini",
@@ -467,15 +536,15 @@ export function AksiProvider({ children }: { children: ReactNode }) {
 
       createProductions: (brief, types, origin) => {
         if (databaseLoadStatus !== "loaded") {
-          console.error(
-            "[Produksi] Pembuatan item diblokir karena status database belum siap.",
-          );
+          console.error("[Produksi] Pembuatan item diblokir karena status database belum siap.");
           return [];
         }
 
         const items = buildItems(brief, types, origin, 21 + productions.length);
         setProductions((cur) => [...items, ...cur]);
-        audit(`${items.length} item Produksi dibuat dari ${origin.source === "Strategi" ? `Strategi “${origin.strategyTitle}”` : "brief manual"}`);
+        audit(
+          `${items.length} item Produksi dibuat dari ${origin.source === "Strategi" ? `Strategi “${origin.strategyTitle}”` : "brief manual"}`,
+        );
         for (const it of items) void runGeneration(it.id, undefined, it).catch(() => undefined);
         return items.map((i) => i.id);
       },
@@ -505,10 +574,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
         patch(id, (item) => ({
           ...applySubmit(
             item,
-            item.submittedBy ??
-              (item.type === "News Article"
-                ? "Tim Editorial"
-                : "Tim Produksi"),
+            item.submittedBy ?? (item.type === "News Article" ? "Tim Editorial" : "Tim Produksi"),
             now(),
             item.version,
           ),
@@ -516,9 +582,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
           history: hist(item, "Diajukan"),
         }));
 
-        audit(
-          `${production.title} v${production.version} diajukan ke Persetujuan`,
-        );
+        audit(`${production.title} v${production.version} diajukan ke Persetujuan`);
       },
 
       decide: (ref, decision, note) => {
@@ -528,18 +592,9 @@ export function AksiProvider({ children }: { children: ReactNode }) {
 
         if (ref.kind === "Konten") {
           patch(ref.id, (production) => ({
-            ...applyDecision(
-              production,
-              decision,
-              at,
-              production.version,
-              note,
-            ),
+            ...applyDecision(production, decision, at, production.version, note),
             reviewNote: note,
-            history: hist(
-              production,
-              decision === "Disetujui" ? "Approved" : decision,
-            ),
+            history: hist(production, decision === "Disetujui" ? "Approved" : decision),
           }));
         }
 
@@ -548,10 +603,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
             current.map((campaign) => {
               if (campaign.id !== ref.id) return campaign;
 
-              const status = statusAfterDecision(
-                decision,
-                campaign.timing.mode,
-              );
+              const status = statusAfterDecision(decision, campaign.timing.mode);
 
               return {
                 ...applyDecision(campaign, decision, at, undefined, note),
@@ -596,11 +648,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
           );
         }
 
-        audit(
-          `${ref.kind} ${ref.id}: ${decision}${
-            note ? ` — “${note}”` : ""
-          }`,
-        );
+        audit(`${ref.kind} ${ref.id}: ${decision}${note ? ` — “${note}”` : ""}`);
       },
 
       createCampaign: (campaign, submit) => {
@@ -630,10 +678,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
           ? {
               ...applySubmit(base, "Tim Digital", at),
               status: "Menunggu Persetujuan" as const,
-              history: [
-                { at, text: "Diajukan untuk Persetujuan Distribusi" },
-                ...history,
-              ],
+              history: [{ at, text: "Diajukan untuk Persetujuan Distribusi" }, ...history],
             }
           : base;
 
@@ -648,9 +693,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
         editCampaign(id, (campaign) => ({
           ...campaign,
           posts: campaign.posts.map((post) =>
-            post.id === postId
-              ? { ...post, ...postPatch, prep: "Diedit" }
-              : post,
+            post.id === postId ? { ...post, ...postPatch, prep: "Diedit" } : post,
           ),
         })),
 
@@ -659,29 +702,46 @@ export function AksiProvider({ children }: { children: ReactNode }) {
         const post = campaign?.posts.find((item) => item.id === postId);
         const asset = post && productions.find((item) => item.id === post.assetId);
         if (!campaign || !post || !asset) return;
-        void generateSocialCaption({ data: {
-          platform: post.platform as "X" | "Instagram" | "TikTok" | "Facebook" | "Threads" | "YouTube",
-          handle: post.handle,
-          assetTitle: asset.title,
-          assetType: asset.type,
-          headline: asset.content.headline || asset.title,
-          message: asset.brief.message,
-          facts: asset.brief.points,
-          purpose: campaign.purpose,
-          direction: campaign.direction,
-          previousVariant: post.variant,
-        } }).then(({ caption }) => {
-          editCampaign(id, (current) => ({
-            ...current,
-            posts: current.posts.map((item) => item.id === postId
-              ? { ...item, caption, variant: item.variant + 1, prep: "Siap", reason: undefined }
-              : item),
-          }));
-          audit("Caption AI " + post.platform + " untuk " + asset.title + " berhasil dibuat; menunggu review editor.");
-        }).catch((error: unknown) => {
-          console.error("[Distribusi Sosial] AI caption generation failed", error);
-          audit("Generate caption AI untuk " + post.platform + " gagal. Caption lama dipertahankan; periksa konfigurasi AI.");
-        });
+        void generateSocialCaption({
+          data: {
+            platform: post.platform as
+              "X" | "Instagram" | "TikTok" | "Facebook" | "Threads" | "YouTube",
+            handle: post.handle,
+            assetTitle: asset.title,
+            assetType: asset.type,
+            headline: asset.content.headline || asset.title,
+            message: asset.brief.message,
+            facts: asset.brief.points,
+            purpose: campaign.purpose,
+            direction: campaign.direction,
+            previousVariant: post.variant,
+          },
+        })
+          .then(({ caption }) => {
+            editCampaign(id, (current) => ({
+              ...current,
+              posts: current.posts.map((item) =>
+                item.id === postId
+                  ? { ...item, caption, variant: item.variant + 1, prep: "Siap", reason: undefined }
+                  : item,
+              ),
+            }));
+            audit(
+              "Caption AI " +
+                post.platform +
+                " untuk " +
+                asset.title +
+                " berhasil dibuat; menunggu review editor.",
+            );
+          })
+          .catch((error: unknown) => {
+            console.error("[Distribusi Sosial] AI caption generation failed", error);
+            audit(
+              "Generate caption AI untuk " +
+                post.platform +
+                " gagal. Caption lama dipertahankan; periksa konfigurasi AI.",
+            );
+          });
       },
 
       submitCampaign: (id) => {
@@ -711,8 +771,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
         if (
           !campaign ||
           campaign.approval !== "Disetujui" ||
-          (campaign.status !== "Dijadwalkan" &&
-            campaign.status !== "Sedang Berjalan")
+          (campaign.status !== "Dijadwalkan" && campaign.status !== "Sedang Berjalan")
         ) {
           return false;
         }
@@ -732,9 +791,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
               {
                 at,
                 text:
-                  item.status === "Dijadwalkan"
-                    ? "Eksekusi dimulai"
-                    : "Gelombang posting diproses",
+                  item.status === "Dijadwalkan" ? "Eksekusi dimulai" : "Gelombang posting diproses",
               },
               ...item.history,
             ],
@@ -747,19 +804,14 @@ export function AksiProvider({ children }: { children: ReactNode }) {
       retryPost: (id, postId) =>
         editCampaign(id, (campaign) => {
           const posts = campaign.posts.map((post) =>
-            post.id === postId && post.exec === "Failed"
-              ? retry(post)
-              : post,
+            post.id === postId && post.exec === "Failed" ? retry(post) : post,
           );
 
           return {
             ...campaign,
             posts,
             status: executionDone(posts) ? "Selesai" : campaign.status,
-            history: [
-              { at: now(), text: `Posting ${postId} dicoba ulang` },
-              ...campaign.history,
-            ],
+            history: [{ at: now(), text: `Posting ${postId} dicoba ulang` }, ...campaign.history],
           };
         }),
 
@@ -768,14 +820,9 @@ export function AksiProvider({ children }: { children: ReactNode }) {
           ...campaign,
           status: "Dibatalkan",
           posts: campaign.posts.map((post) =>
-            post.exec === "Published"
-              ? post
-              : { ...post, exec: "Cancelled" },
+            post.exec === "Published" ? post : { ...post, exec: "Cancelled" },
           ),
-          history: [
-            { at: now(), text: "Distribusi dibatalkan" },
-            ...campaign.history,
-          ],
+          history: [{ at: now(), text: "Distribusi dibatalkan" }, ...campaign.history],
         })),
 
       createOrder: ({ channels, ...order }) => {
@@ -808,11 +855,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
           current.map((order) =>
             order.id === id
               ? {
-                  ...applySubmit(
-                    order,
-                    order.submittedBy ?? "Tim Media",
-                    now(),
-                  ),
+                  ...applySubmit(order, order.submittedBy ?? "Tim Media", now()),
                   status: "Menunggu Approval",
                 }
               : order,
@@ -853,14 +896,11 @@ export function AksiProvider({ children }: { children: ReactNode }) {
             if (order.id !== id) return order;
 
             const channels = order.channels.map((item) =>
-              item.channel === channel
-                ? { ...item, status, url: url ?? item.url }
-                : item,
+              item.channel === channel ? { ...item, status, url: url ?? item.url } : item,
             );
 
             const done = channels.every(
-              (item) =>
-                item.status === "Selesai" || item.status === "Ditolak",
+              (item) => item.status === "Selesai" || item.status === "Ditolak",
             );
 
             return {
@@ -877,9 +917,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
       setAccountConnection: (id, status) => {
         setAccounts((current) =>
           current.map((account) =>
-            account.id === id
-              ? { ...account, status, updatedAt: "Baru saja" }
-              : account,
+            account.id === id ? { ...account, status, updatedAt: "Baru saja" } : account,
           ),
         );
 
@@ -897,39 +935,26 @@ export function AksiProvider({ children }: { children: ReactNode }) {
       setAccountGroup: (id, group) =>
         setAccounts((current) =>
           current.map((account) =>
-            account.id === id
-              ? { ...account, group, updatedAt: "Baru saja" }
-              : account,
+            account.id === id ? { ...account, group, updatedAt: "Baru saja" } : account,
           ),
         ),
 
       setAccountLabel: (id, label) =>
         setAccounts((current) =>
           current.map((account) =>
-            account.id === id
-              ? { ...account, label, updatedAt: "Baru saja" }
-              : account,
+            account.id === id ? { ...account, label, updatedAt: "Baru saja" } : account,
           ),
         ),
 
       setAccountRoles: (id, roles) =>
         setAccounts((current) =>
           current.map((account) =>
-            account.id === id
-              ? { ...account, roles, updatedAt: "Baru saja" }
-              : account,
+            account.id === id ? { ...account, roles, updatedAt: "Baru saja" } : account,
           ),
         ),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    productions,
-    campaigns,
-    orders,
-    log,
-    accounts,
-    databaseLoadStatus,
-  ]);
+  }, [productions, campaigns, orders, log, accounts, databaseLoadStatus]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -945,13 +970,8 @@ export function useAksi() {
 }
 
 /** Each Produksi item is itself one output; kept as {production, output} for distribution pages. */
-export function findOutput(
-  productions: ProductionItem[],
-  outputId: string,
-) {
+export function findOutput(productions: ProductionItem[], outputId: string) {
   const production = productions.find((item) => item.id === outputId);
 
-  return production
-    ? { production, output: production }
-    : undefined;
+  return production ? { production, output: production } : undefined;
 }

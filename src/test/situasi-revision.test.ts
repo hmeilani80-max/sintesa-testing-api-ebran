@@ -10,7 +10,9 @@ import {
 
 describe("Situasi — Revisi gabungan", () => {
   it("menghitung pola manipulasi informasi sesuai jumlah yang ditetapkan", () => {
-    const counts: Record<string, number> = Object.fromEntries(manipulationPatterns.map((pattern) => [pattern.id, pattern.count]));
+    const counts: Record<string, number> = Object.fromEntries(
+      manipulationPatterns.map((pattern) => [pattern.id, pattern.count]),
+    );
     expect(counts["framing"]).toBe(186);
     expect(counts["fear"]).toBe(94);
     expect(counts["repetition"]).toBe(312);
@@ -39,6 +41,8 @@ describe("Situasi — Revisi gabungan", () => {
   it("menetapkan level EWS Tinggi untuk Demonstrasi Nasional", () => {
     const ews = getEws("demonstrasi-nasional");
     expect(ews?.level).toBe("Tinggi");
-    expect(ewsEntries.some((item) => item.slug === "demonstrasi-nasional" && item.level === "Tinggi")).toBe(true);
+    expect(
+      ewsEntries.some((item) => item.slug === "demonstrasi-nasional" && item.level === "Tinggi"),
+    ).toBe(true);
   });
 });

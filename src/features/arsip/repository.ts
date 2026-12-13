@@ -26,20 +26,23 @@ export async function saveArsipItem(item: ArsipItem): Promise<void> {
   if (authError) throw authError;
   if (!auth.user) throw new Error("Sesi login diperlukan untuk menyimpan Arsip.");
 
-  const { error } = await db.from("arsip_items").upsert({
-    id: item.id,
-    title: item.title,
-    jenis: item.jenis,
-    label: item.label,
-    modul: item.modul,
-    reference_id: item.ref ?? null,
-    owner_name: item.owner,
-    unit_name: item.unit,
-    classification: item.klasifikasi,
-    snapshot: item,
-    updated_by: auth.user.id,
-    updated_at: new Date().toISOString(),
-  }, { onConflict: "id" });
+  const { error } = await db.from("arsip_items").upsert(
+    {
+      id: item.id,
+      title: item.title,
+      jenis: item.jenis,
+      label: item.label,
+      modul: item.modul,
+      reference_id: item.ref ?? null,
+      owner_name: item.owner,
+      unit_name: item.unit,
+      classification: item.klasifikasi,
+      snapshot: item,
+      updated_by: auth.user.id,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "id" },
+  );
 
   if (error) throw error;
 }

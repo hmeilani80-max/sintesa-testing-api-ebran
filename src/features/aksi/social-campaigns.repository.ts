@@ -23,10 +23,7 @@ export async function loadSocialCampaigns(): Promise<Campaign[] | null> {
  * Saves each campaign and all child records through one PostgreSQL RPC transaction.
  * The database derives ownership from auth.uid(); no client-supplied user_id is trusted.
  */
-export async function persistSocialCampaigns(
-  campaigns: Campaign[],
-  accounts: SocialAccount[],
-) {
+export async function persistSocialCampaigns(campaigns: Campaign[], accounts: SocialAccount[]) {
   const { data: auth, error: authError } = await supabase.auth.getUser();
   if (authError) throw authError;
   if (!auth.user) return;

@@ -8,8 +8,8 @@ describe("dampak metrics", () => {
   it("news completion rate 87.5%", () => expect(completionRate(14, 16)).toBe(87.5));
   it("narrative mention counts agree with baseline and current shares", () => {
     for (const narrative of narratives) {
-      expect(narrative.mentionsBefore).toBe(24300 * narrative.before / 100);
-      expect(narrative.mentionsNow).toBe(18900 * narrative.now / 100);
+      expect(narrative.mentionsBefore).toBe((24300 * narrative.before) / 100);
+      expect(narrative.mentionsNow).toBe((18900 * narrative.now) / 100);
     }
     const expansion = narratives.find((n) => n.name === "Aksi meluas ke banyak kota");
     expect(expansion).toBeDefined();

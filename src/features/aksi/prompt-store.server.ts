@@ -2,10 +2,21 @@ import { createClient } from "@supabase/supabase-js";
 import { getRequest } from "@tanstack/react-start/server";
 import type { Database } from "@/integrations/supabase/types";
 
-type OutputType = "News Article" | "Infografis" | "Carousel" | "Video Pendek" | "Audio / Podcast" | "Distribusi Sosial";
+type OutputType =
+  | "News Article"
+  | "Infografis"
+  | "Carousel"
+  | "Video Pendek"
+  | "Audio / Podcast"
+  | "Distribusi Sosial";
 type Brief = {
-  theme: string; message: string; points: string[]; style: string[];
-  audience?: string; region?: string; channels?: string[];
+  theme: string;
+  message: string;
+  points: string[];
+  style: string[];
+  audience?: string;
+  region?: string;
+  channels?: string[];
 };
 
 function interpolate(template: string, brief: Brief): string {
@@ -18,11 +29,18 @@ function interpolate(template: string, brief: Brief): string {
     region: brief.region || "Indonesia",
     channels: (brief.channels || []).join(", "),
   };
-  return template.replace(/\{\{(theme|message|points|style|audience|region|channels)\}\}/g, (_match, key: string) => values[key] ?? "");
+  return template.replace(
+    /\{\{(theme|message|points|style|audience|region|channels)\}\}/g,
+    (_match, key: string) => values[key] ?? "",
+  );
 }
 
 /** Reads the authenticated workspace prompt. Static prompt remains a safe fallback if DB is unavailable. */
-export async function getWorkspacePrompt(outputType: OutputType, brief: Brief, fallback: string): Promise<string> {
+export async function getWorkspacePrompt(
+  outputType: OutputType,
+  brief: Brief,
+  fallback: string,
+): Promise<string> {
   const request = getRequest();
   const authorization = request?.headers.get("authorization");
   const url = process.env.SUPABASE_URL;
@@ -40,12 +58,17 @@ export async function getWorkspacePrompt(outputType: OutputType, brief: Brief, f
       .eq("output_type", outputType)
       .maybeSingle();
     if (error) {
-      console.warn("[Prompt Manager] Database prompt unavailable; using fallback.", { code: error.code });
+      console.warn("[Prompt Manager] Database prompt unavailable; using fallback.", {
+        code: error.code,
+      });
       return interpolate(fallback, brief);
     }
     return interpolate(data?.prompt_text || fallback, brief);
   } catch (error) {
-    console.warn("[Prompt Manager] Prompt lookup failed; using fallback.", error instanceof Error ? error.message : "unknown error");
+    console.warn(
+      "[Prompt Manager] Prompt lookup failed; using fallback.",
+      error instanceof Error ? error.message : "unknown error",
+    );
     return interpolate(fallback, brief);
   }
 }

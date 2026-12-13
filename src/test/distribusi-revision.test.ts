@@ -1,14 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { deadlineFor, recommendedScheduleFor, zoneFor } from "@/features/aksi/data";
-import { PLATFORM_WINDOWS, recommendedWindowsFor, rencanaPublikasi, initialCampaigns } from "@/features/aksi/sosial";
+import {
+  PLATFORM_WINDOWS,
+  recommendedWindowsFor,
+  rencanaPublikasi,
+  initialCampaigns,
+} from "@/features/aksi/sosial";
 import { initialOrders } from "@/features/aksi/data";
 
 describe("Distribution revision — platform windows & zone recommendations", () => {
   it("has a fixed recommended window for every social platform", () => {
-    expect(PLATFORM_WINDOWS.map((w) => w.platform)).toEqual(["X", "Instagram", "TikTok", "Facebook", "YouTube", "Threads"]);
+    expect(PLATFORM_WINDOWS.map((w) => w.platform)).toEqual([
+      "X",
+      "Instagram",
+      "TikTok",
+      "Facebook",
+      "YouTube",
+      "Threads",
+    ]);
   });
   it("derives recommended windows for the chosen platforms only, falling back when unknown", () => {
-    expect(recommendedWindowsFor(["X", "TikTok"])).toEqual([{ from: "09:00", to: "11:00" }, { from: "17:00", to: "20:00" }]);
+    expect(recommendedWindowsFor(["X", "TikTok"])).toEqual([
+      { from: "09:00", to: "11:00" },
+      { from: "17:00", to: "20:00" },
+    ]);
     expect(recommendedWindowsFor(["Unknown"])).toEqual([{ from: "09:00", to: "11:00" }]);
   });
   it("recommends Nasional, Jawa Barat, Bali and Papua per the S56 example", () => {

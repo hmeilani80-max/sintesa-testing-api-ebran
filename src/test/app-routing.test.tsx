@@ -7,16 +7,35 @@ import { routeTree } from "@/routeTree.gen";
 // Match routes without running loaders or rendering: loaders may need a server or
 // network the test run lacks, and jsdom never loads the stylesheets React waits on.
 describe("App routing", () => {
-  it.each(["/", "/situasi", "/situasi/demonstrasi-nasional", "/situasi/demonstrasi-nasional/eksplorasi", "/situasi/demonstrasi-nasional/risiko-prediksi", "/strategi", "/strategi/respons-informasi-demonstrasi-nasional", "/aksi/kalender-tugas", "/aksi/produksi", "/aksi/produksi/PRD-021", "/aksi/persetujuan", "/aksi/persetujuan/konten/PRD-021", "/aksi/persetujuan/sosial/CMP-014", "/aksi/distribusi-sosial", "/aksi/distribusi-sosial/CMP-014", "/aksi/distribusi-sosial/baru", "/aksi/distribusi-news", "/aksi/distribusi-news/DN-012", "/dampak", "/arsip", "/administrasi"])(
-    "matches a SINTESA page for %s instead of falling back to not found",
-    (path) => {
+  it.each([
+    "/",
+    "/situasi",
+    "/situasi/demonstrasi-nasional",
+    "/situasi/demonstrasi-nasional/eksplorasi",
+    "/situasi/demonstrasi-nasional/risiko-prediksi",
+    "/strategi",
+    "/strategi/respons-informasi-demonstrasi-nasional",
+    "/aksi/kalender-tugas",
+    "/aksi/produksi",
+    "/aksi/produksi/PRD-021",
+    "/aksi/persetujuan",
+    "/aksi/persetujuan/konten/PRD-021",
+    "/aksi/persetujuan/sosial/CMP-014",
+    "/aksi/distribusi-sosial",
+    "/aksi/distribusi-sosial/CMP-014",
+    "/aksi/distribusi-sosial/baru",
+    "/aksi/distribusi-news",
+    "/aksi/distribusi-news/DN-012",
+    "/dampak",
+    "/arsip",
+    "/administrasi",
+  ])("matches a SINTESA page for %s instead of falling back to not found", (path) => {
     const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
 
-      const matches = router.matchRoutes(path);
+    const matches = router.matchRoutes(path);
 
-      expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
-    },
-  );
+    expect(matches.at(-1)?.routeId).not.toBe(rootRouteId);
+  });
 });
 
 describe("Situation risk profiles", () => {
@@ -29,7 +48,9 @@ describe("Situation risk profiles", () => {
     expect(profile.activeRegions).toBe("6");
     expect(profile.warningCount).toBe("7");
     expect(profile.riskDetails[0]?.indicator).toBe("Aksi meluas ke sejumlah kota");
-    expect(profile.riskDetails.some((item) => item.indicator === "Dugaan Serangan Siber")).toBe(false);
+    expect(profile.riskDetails.some((item) => item.indicator === "Dugaan Serangan Siber")).toBe(
+      false,
+    );
   });
 });
 
@@ -39,7 +60,12 @@ describe("Strategy recommendations", () => {
     const platforms = ["X", "TikTok", "News"];
     expect(getChannelApproach(platforms)).toBe("Integrated");
     const tasks = getActionPlan(platforms);
-    expect(tasks.map((t) => t.title)).toEqual(["Artikel Utama", "Rapid Update", "Video Penjelasan", "Visual Summary"]);
+    expect(tasks.map((t) => t.title)).toEqual([
+      "Artikel Utama",
+      "Rapid Update",
+      "Video Penjelasan",
+      "Visual Summary",
+    ]);
     expect(tasks[1]?.count).toBe("3 post");
   });
   it("uses News-led and Social-led when only one channel family dominates", async () => {
@@ -52,7 +78,12 @@ describe("Strategy recommendations", () => {
 describe("Aksi approval gates", () => {
   it("creates one separate Produksi item per selected output", async () => {
     const { buildItems, DEMO_BRIEF } = await import("@/features/aksi/data");
-    const items = buildItems(DEMO_BRIEF, ["News Article", "Carousel", "Video Pendek"], { source: "Strategi" }, 30);
+    const items = buildItems(
+      DEMO_BRIEF,
+      ["News Article", "Carousel", "Video Pendek"],
+      { source: "Strategi" },
+      30,
+    );
     expect(items).toHaveLength(3);
     expect(new Set(items.map((i) => i.id)).size).toBe(3);
     expect(items.map((i) => i.dest[0])).toEqual(["News", "Sosial", "Sosial"]);
@@ -78,7 +109,8 @@ describe("Aksi approval gates", () => {
     expect(distributionReadiness(null, "Disetujui")).toBe("Belum dapat didistribusikan");
   });
   it("has 38 regional channels plus 1 national channel", async () => {
-    const { NEWS_CHANNELS, REGIONAL_CHANNELS, newsChannelDomain } = await import("@/features/aksi/data");
+    const { NEWS_CHANNELS, REGIONAL_CHANNELS, newsChannelDomain } =
+      await import("@/features/aksi/data");
     expect(REGIONAL_CHANNELS).toHaveLength(38);
     expect(NEWS_CHANNELS).toHaveLength(39);
     expect(newsChannelDomain("Nasional")).toBe("nusakanalnasional.com");
@@ -87,13 +119,23 @@ describe("Aksi approval gates", () => {
     expect(new Set(NEWS_CHANNELS.map(newsChannelDomain))).toHaveLength(39);
   });
   it("records every decision per version and keeps old records when a new version voids approval", async () => {
-    const { applySubmit, applyDecision, invalidateApproval, initialProductions } = await import("@/features/aksi/data");
-    const base = { ...initialProductions[1]!, approvals: [] as import("@/features/aksi/data").ApprovalRecord[], approval: null };
+    const { applySubmit, applyDecision, invalidateApproval, initialProductions } =
+      await import("@/features/aksi/data");
+    const base = {
+      ...initialProductions[1]!,
+      approvals: [] as import("@/features/aksi/data").ApprovalRecord[],
+      approval: null,
+    };
     let p = applySubmit(base, "Tim Produksi", "09:00", 1);
     p = applyDecision(p, "Perlu Revisi", "09:10", 1, "Perjelas sumber");
     p = applySubmit(p, "Tim Produksi", "09:30", 2);
     p = applyDecision(p, "Disetujui", "09:40", 2);
-    expect(p.approvals.map((r) => `${r.version}:${r.decision}`)).toEqual(["1:Diajukan", "1:Perlu Revisi", "2:Diajukan Kembali", "2:Disetujui"]);
+    expect(p.approvals.map((r) => `${r.version}:${r.decision}`)).toEqual([
+      "1:Diajukan",
+      "1:Perlu Revisi",
+      "2:Diajukan Kembali",
+      "2:Disetujui",
+    ]);
     const v3 = invalidateApproval(p, "10:00", 2, 3);
     expect(v3.approval).toBeNull();
     expect(v3.approvals).toHaveLength(5);
@@ -115,12 +157,27 @@ describe("Distribusi Sosial rules", () => {
     expect(selectable({ status: "Unavailable" })).toBe(false);
   });
   it("blocks submission when an account is unavailable or a caption is missing", async () => {
-    const { readinessChecks, canSubmitDistribution, initialCampaigns } = await import("@/features/aksi/sosial");
+    const { readinessChecks, canSubmitDistribution, initialCampaigns } =
+      await import("@/features/aksi/sosial");
     const { initialProductions } = await import("@/features/aksi/data");
     const c = initialCampaigns[0]!;
     expect(canSubmitDistribution(readinessChecks(c, initialProductions))).toBe(true);
-    expect(canSubmitDistribution(readinessChecks({ ...c, accounts: [...c.accounts, "Instagram:@info_aksi"] }, initialProductions))).toBe(false);
-    expect(canSubmitDistribution(readinessChecks({ ...c, posts: c.posts.map((p, i) => (i === 0 ? { ...p, caption: "" } : p)) }, initialProductions))).toBe(false);
+    expect(
+      canSubmitDistribution(
+        readinessChecks(
+          { ...c, accounts: [...c.accounts, "Instagram:@info_aksi"] },
+          initialProductions,
+        ),
+      ),
+    ).toBe(false);
+    expect(
+      canSubmitDistribution(
+        readinessChecks(
+          { ...c, posts: c.posts.map((p, i) => (i === 0 ? { ...p, caption: "" } : p)) },
+          initialProductions,
+        ),
+      ),
+    ).toBe(false);
   });
   it("cannot execute before Distribution Approval and maps decisions to statuses", async () => {
     const { canExecute, statusAfterDecision } = await import("@/features/aksi/sosial");

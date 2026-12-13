@@ -15,10 +15,7 @@ import { type SituationEntry } from "./data";
 
 const db = supabase as any;
 
-type NewTopic = Pick<
-  SituationEntry,
-  "name" | "description" | "keywords" | "platforms"
->;
+type NewTopic = Pick<SituationEntry, "name" | "description" | "keywords" | "platforms">;
 
 type SituationContextValue = {
   findings: SituationEntry[];
@@ -33,8 +30,9 @@ const globalContext = globalThis as typeof globalThis & {
 
 const SituationContext =
   globalContext.__spektraSituationCtx ??
-  (globalContext.__spektraSituationCtx =
-    createContext<SituationContextValue | undefined>(undefined));
+  (globalContext.__spektraSituationCtx = createContext<SituationContextValue | undefined>(
+    undefined,
+  ));
 
 function slugify(value: string): string {
   return value
@@ -57,63 +55,50 @@ function getTodayIndonesia(): string {
  * Sinkronkan topik ke tabel relasional Supabase.
  * Tabel ini menjadi sumber utama pembacaan Topik Pantauan.
  */
-async function syncTopicToDatabase(
-  topic: SituationEntry,
-): Promise<boolean> {
-  const { error } = await db
-    .from("situasi_topics")
-    .upsert(
-      {
-        slug: topic.slug,
-        name: topic.name,
-        source: topic.source,
-        risk: topic.risk ?? null,
-        status: topic.status,
-        volume: Number(topic.volume) || 0,
-        actor_count: Number(topic.actors) || 0,
-        narrative_count: Number(topic.narratives) || 0,
-        description: topic.description,
-        platforms: topic.platforms ?? [],
-        region_scope: topic.regionScope,
-        keywords: topic.keywords ?? [],
-        metadata: topic,
-        created_by: topic.createdBy ?? null,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "slug" },
-    );
+async function syncTopicToDatabase(topic: SituationEntry): Promise<boolean> {
+  const { error } = await db.from("situasi_topics").upsert(
+    {
+      slug: topic.slug,
+      name: topic.name,
+      source: topic.source,
+      risk: topic.risk ?? null,
+      status: topic.status,
+      volume: Number(topic.volume) || 0,
+      actor_count: Number(topic.actors) || 0,
+      narrative_count: Number(topic.narratives) || 0,
+      description: topic.description,
+      platforms: topic.platforms ?? [],
+      region_scope: topic.regionScope,
+      keywords: topic.keywords ?? [],
+      metadata: topic,
+      created_by: topic.createdBy ?? null,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "slug" },
+  );
 
   if (error) {
-    console.error(
-      "[Situasi] Gagal menyinkronkan topik ke situasi_topics:",
-      error.message,
-      { slug: topic.slug },
-    );
+    console.error("[Situasi] Gagal menyinkronkan topik ke situasi_topics:", error.message, {
+      slug: topic.slug,
+    });
     return false;
   }
 
-  console.info(
-    "[Situasi] Topik berhasil disinkronkan:",
-    topic.slug,
-  );
+  console.info("[Situasi] Topik berhasil disinkronkan:", topic.slug);
   return true;
 }
 
 /**
  * Sinkronkan status pantauan temuan sistem ke Supabase.
  */
-async function syncMonitoringToDatabase(
-  slug: string,
-): Promise<boolean> {
-  const { error } = await db
-    .from("situasi_topic_monitoring")
-    .upsert(
-      {
-        finding_slug: slug,
-        monitored_at: new Date().toISOString(),
-      },
-      { onConflict: "finding_slug" },
-    );
+async function syncMonitoringToDatabase(slug: string): Promise<boolean> {
+  const { error } = await db.from("situasi_topic_monitoring").upsert(
+    {
+      finding_slug: slug,
+      monitored_at: new Date().toISOString(),
+    },
+    { onConflict: "finding_slug" },
+  );
 
   if (error) {
     console.error(
@@ -124,24 +109,14 @@ async function syncMonitoringToDatabase(
     return false;
   }
 
-  console.info(
-    "[Situasi] Pantauan berhasil disinkronkan:",
-    slug,
-  );
+  console.info("[Situasi] Pantauan berhasil disinkronkan:", slug);
   return true;
 }
 
-export function SituationProvider({
-  children,
-}: {
-  children: ReactNode;
-}) {
-  const [databaseFindings, setDatabaseFindings] =
-    useState<SituationEntry[]>([]);
-  const [databaseTopics, setDatabaseTopics] =
-    useState<SituationEntry[]>([]);
-  const [databaseMonitoredSlugs, setDatabaseMonitoredSlugs] =
-    useState<string[]>([]);
+export function SituationProvider({ children }: { children: ReactNode }) {
+  const [databaseFindings, setDatabaseFindings] = useState<SituationEntry[]>([]);
+  const [databaseTopics, setDatabaseTopics] = useState<SituationEntry[]>([]);
+  const [databaseMonitoredSlugs, setDatabaseMonitoredSlugs] = useState<string[]>([]);
 
   // Temuan Sistem selalu dibaca dari Supabase. Jika database gagal atau kosong,
   // tampilkan kondisi kosong agar data contoh tidak disamarkan sebagai temuan aktual.
@@ -157,10 +132,7 @@ export function SituationProvider({
       if (cancelled) return;
 
       if (error) {
-        console.error(
-          "[Situasi] Gagal memuat Temuan Sistem dari database:",
-          error.message,
-        );
+        console.error("[Situasi] Gagal memuat Temuan Sistem dari database:", error.message);
         setDatabaseFindings([]);
         return;
       }
@@ -178,9 +150,14 @@ export function SituationProvider({
           slug: row.slug,
           name: row.name,
           source: "Temuan Sistem" as const,
-          risk: row.data_quality === "sufficient" && (row.risk === "Tinggi" || row.risk === "Sedang" || row.risk === "Rendah" || row.risk === "Kritis")
-            ? row.risk
-            : undefined,
+          risk:
+            row.data_quality === "sufficient" &&
+            (row.risk === "Tinggi" ||
+              row.risk === "Sedang" ||
+              row.risk === "Rendah" ||
+              row.risk === "Kritis")
+              ? row.risk
+              : undefined,
           status: row.data_quality === "sufficient" ? row.status : "Menunggu Data",
           volume: row.data_quality === "sufficient" ? formatCount(row.volume) : "—",
           actors: row.data_quality === "sufficient" ? formatCount(row.actor_count) : "—",
@@ -190,12 +167,18 @@ export function SituationProvider({
           platforms: row.platforms ?? [],
           regionScope: row.region_scope,
           keywords: row.keywords ?? [],
-          detectedReason: row.data_quality === "sufficient" ? row.detected_reason ?? undefined : undefined,
-          triggers: row.data_quality === "sufficient" ? row.triggers ?? [] : [],
-          growth: row.data_quality === "sufficient" ? row.growth ?? undefined : undefined,
-          regionsGrowing: row.data_quality === "sufficient" ? row.regions_growing ?? undefined : undefined,
-          dominantNarrative: row.data_quality === "sufficient" ? row.dominant_narrative ?? undefined : undefined,
-          warningStatus: row.data_quality === "sufficient" ? row.warning_status ?? undefined : "Data belum cukup",
+          detectedReason:
+            row.data_quality === "sufficient" ? (row.detected_reason ?? undefined) : undefined,
+          triggers: row.data_quality === "sufficient" ? (row.triggers ?? []) : [],
+          growth: row.data_quality === "sufficient" ? (row.growth ?? undefined) : undefined,
+          regionsGrowing:
+            row.data_quality === "sufficient" ? (row.regions_growing ?? undefined) : undefined,
+          dominantNarrative:
+            row.data_quality === "sufficient" ? (row.dominant_narrative ?? undefined) : undefined,
+          warningStatus:
+            row.data_quality === "sufficient"
+              ? (row.warning_status ?? undefined)
+              : "Data belum cukup",
           riskScore: row.risk_score ?? undefined,
           dataQuality: row.data_quality ?? "insufficient",
           evidenceCount: row.evidence_count ?? 0,
@@ -207,9 +190,13 @@ export function SituationProvider({
     void loadSystemFindings();
     const channel = db
       .channel("situasi-findings-live")
-      .on("postgres_changes", { event: "*", schema: "public", table: "situasi_system_findings" }, () => {
-        void loadSystemFindings();
-      })
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "situasi_system_findings" },
+        () => {
+          void loadSystemFindings();
+        },
+      )
       .subscribe();
     return () => {
       cancelled = true;
@@ -227,11 +214,11 @@ export function SituationProvider({
       const [topicResult, monitoringResult] = await Promise.all([
         db
           .from("situasi_topics")
-          .select("slug,name,status,description,platforms,region_scope,keywords,created_at,metadata")
+          .select(
+            "slug,name,status,description,platforms,region_scope,keywords,created_at,metadata",
+          )
           .order("created_at", { ascending: false }),
-        db
-          .from("situasi_topic_monitoring")
-          .select("finding_slug"),
+        db.from("situasi_topic_monitoring").select("finding_slug"),
       ]);
 
       if (cancelled) return;
@@ -300,15 +287,11 @@ export function SituationProvider({
         aggregates.set(slug, aggregate);
       }
 
-      const formatCount = (value: number) =>
-        new Intl.NumberFormat("id-ID").format(value);
+      const formatCount = (value: number) => new Intl.NumberFormat("id-ID").format(value);
 
       setDatabaseTopics(
         (topicResult.data ?? []).map((row) => {
-          const metadata =
-            row.metadata && typeof row.metadata === "object"
-              ? row.metadata
-              : {};
+          const metadata = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
           const aggregate = aggregates.get(row.slug) ?? {
             count: 0,
             actors: new Set<string>(),
@@ -320,7 +303,7 @@ export function SituationProvider({
             slug: row.slug,
             name: row.name,
             source: "Topik Pantauan" as const,
-            status: aggregate.count > 0 ? row.status ?? "Dipantau" : "Belum ada observasi",
+            status: aggregate.count > 0 ? (row.status ?? "Dipantau") : "Belum ada observasi",
             volume: formatCount(aggregate.count),
             actors: formatCount(aggregate.actors.size),
             narratives: formatCount(aggregate.narratives.size),
@@ -345,12 +328,20 @@ export function SituationProvider({
       .on("postgres_changes", { event: "*", schema: "public", table: "situasi_topics" }, () => {
         void loadDatabaseTopics();
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "situasi_observations" }, () => {
-        void loadDatabaseTopics();
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "situasi_topic_monitoring" }, () => {
-        void loadDatabaseTopics();
-      })
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "situasi_observations" },
+        () => {
+          void loadDatabaseTopics();
+        },
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "situasi_topic_monitoring" },
+        () => {
+          void loadDatabaseTopics();
+        },
+      )
       .subscribe();
 
     return () => {
@@ -372,15 +363,10 @@ export function SituationProvider({
 
   const monitorFinding = useCallback(
     (slug: string) => {
-      const finding = databaseFindings.find(
-        (item) => item.slug === slug,
-      );
+      const finding = databaseFindings.find((item) => item.slug === slug);
 
       if (!finding) {
-        console.warn(
-          "[Situasi] Temuan tidak ditemukan; pantauan dibatalkan:",
-          slug,
-        );
+        console.warn("[Situasi] Temuan tidak ditemukan; pantauan dibatalkan:", slug);
         return;
       }
 
@@ -400,9 +386,7 @@ export function SituationProvider({
       const name = topic.name.trim();
 
       if (!name) {
-        console.warn(
-          "[Situasi] Nama topik wajib diisi.",
-        );
+        console.warn("[Situasi] Nama topik wajib diisi.");
         return;
       }
 
@@ -412,9 +396,7 @@ export function SituationProvider({
         description: topic.description.trim(),
         keywords: topic.keywords ?? [],
         platforms: topic.platforms ?? [],
-        slug: `${slugify(name) || "topik"}-${Date.now()}-${Math.random()
-          .toString(36)
-          .slice(2, 7)}`,
+        slug: `${slugify(name) || "topik"}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         source: "Topik Pantauan",
         status: "Baru",
         volume: "0",
@@ -447,20 +429,14 @@ export function SituationProvider({
     [databaseFindings, topics, monitorFinding, addTopic],
   );
 
-  return (
-    <SituationContext.Provider value={value}>
-      {children}
-    </SituationContext.Provider>
-  );
+  return <SituationContext.Provider value={value}>{children}</SituationContext.Provider>;
 }
 
 export function useSituations(): SituationContextValue {
   const context = useContext(SituationContext);
 
   if (!context) {
-    throw new Error(
-      "useSituations must be used within SituationProvider",
-    );
+    throw new Error("useSituations must be used within SituationProvider");
   }
 
   return context;

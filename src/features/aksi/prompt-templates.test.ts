@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { buildLumaInfographicPrompt, getProductionPrompt, PROMPT_CATALOG_VERSION, type OutputType } from "./prompt-templates";
+import {
+  buildLumaInfographicPrompt,
+  getProductionPrompt,
+  PROMPT_CATALOG_VERSION,
+  type OutputType,
+} from "./prompt-templates";
 
 const brief = {
   theme: "Ketenagakerjaan",
@@ -10,7 +15,13 @@ const brief = {
   region: "Indonesia",
 };
 
-const outputTypes: OutputType[] = ["News Article", "Infografis", "Carousel", "Video Pendek", "Audio / Podcast"];
+const outputTypes: OutputType[] = [
+  "News Article",
+  "Infografis",
+  "Carousel",
+  "Video Pendek",
+  "Audio / Podcast",
+];
 
 describe("Sintesa GitHub Prompt Manager", () => {
   it("exposes a versioned prompt catalog", () => {

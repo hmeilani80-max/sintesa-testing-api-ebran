@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -152,6 +153,13 @@ export function AksiProvider({ children }: { children: ReactNode }) {
   });
 
   const { productions, campaigns, orders, accounts, log } = cloud;
+  const setProductions = useMemo(() => field(setCloud, "productions"), [setCloud]);
+  const setCampaigns = useMemo(() => field(setCloud, "campaigns"), [setCloud]);
+  const setLog = useMemo(() => field(setCloud, "log"), [setCloud]);
+  const audit = useCallback(
+    (text: string) => setLog((cur) => [{ at: now(), text }, ...cur].slice(0, 30)),
+    [setLog],
+  );
   const [databaseReady, setDatabaseReady] = useState(false);
   const [campaignsRelationalReady, setCampaignsRelationalReady] = useState(false);
   const campaignSyncInFlight = useRef(false);
@@ -235,9 +243,9 @@ export function AksiProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [setCampaigns]);
 
-  // Keep relational parent/target/post/approval/history records in sync with campaign edits.
+// Keep relational parent/target/post/approval/history records in sync with campaign edits.
   // Demo seed records are intentionally excluded by the repository.
   useEffect(() => {
     if (!campaignsRelationalReady) return;
@@ -365,14 +373,10 @@ export function AksiProvider({ children }: { children: ReactNode }) {
       }
     }, 2500);
     return () => clearInterval(timer);
-  }, []);
+  }, [audit, setProductions]);
 
-  const setProductions = field(setCloud, "productions");
-  const setCampaigns = field(setCloud, "campaigns");
   const setOrders = field(setCloud, "orders");
   const setAccounts = field(setCloud, "accounts");
-  const setLog = field(setCloud, "log");
-  const audit = (text: string) => setLog((cur) => [{ at: now(), text }, ...cur].slice(0, 30));
   const patch = (id: string, fn: (p: ProductionItem) => ProductionItem) =>
     setProductions((cur) => cur.map((p) => (p.id === id ? { ...fn(p), updated: "Baru saja" } : p)));
   const editCampaign = (id: string, fn: (c: Campaign) => Campaign) =>

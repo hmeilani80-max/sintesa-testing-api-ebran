@@ -2,6 +2,7 @@
 -- Production catalog evidence: project kaafosgeoxcqeidtzblq, observed 2026-12-14.
 -- Semantic reconstruction for disposable-database validation; NOT recovered historical SQL.
 -- Schema only: no demo seed, backfill, normalization, or one-time recalculation DML.
+-- Explicit per-object REVOKEs neutralize Supabase public-schema default ACLs before catalog grants are restored.
 -- Supabase-managed auth schema/users are prerequisites, not recreated here.
 -- Local-only arsip_items/shared-workspace changes are intentionally excluded.
 -- Approved provenance exceptions: 20261010045225 (no demo seed), 20261126182638 (Kritis CHECK).

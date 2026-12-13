@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 
 import { useAksi } from "./context";
-import { deriveTasks, SCENARIO_TASKS, type Activity, type BaseStatus, type Note, type Task } from "./tugas";
+import { deriveTasks, type Activity, type BaseStatus, type Note, type Task } from "./tugas";
 
 type Value = {
   tasks: Task[];
@@ -24,7 +24,7 @@ export function TugasProvider({ children }: { children: ReactNode }) {
   const [statuses, setStatuses] = useState<Record<string, BaseStatus>>({});
   const log = (id: string, text: string) => setActs((c) => ({ ...c, [id]: [...(c[id] ?? []), { at: now(), text }] }));
 
-  const tasks = useMemo(() => [...deriveTasks({ productions, campaigns, orders }), ...SCENARIO_TASKS, ...manual].map((t) => ({
+  const tasks = useMemo(() => [...deriveTasks({ productions, campaigns, orders }), ...manual].map((t) => ({
     ...t,
     pic: pics[t.id] ?? t.pic,
     base: t.source === "Manual" ? statuses[t.id] ?? t.base : t.base,
@@ -37,11 +37,11 @@ export function TugasProvider({ children }: { children: ReactNode }) {
     addTask: ({ title, pic, due, situation, note }) => {
       const id = `man:new-${Date.now()}`;
       setManual((c) => [...c, { id, title, source: "Manual", kind: "Tugas Manual", situation: situation || "Tanpa situasi", pic, support: [], due, priority: "Normal", base: "Belum Dimulai",
-        description: note || "Tugas manual di luar workflow sistem.", notes: note ? [{ at: now(), author: "Dimas Pratama", text: note }] : [], activity: [{ at: now(), text: "Tugas manual dibuat oleh Dimas Pratama" }] }]);
+        description: note || "Tugas manual di luar workflow sistem.", notes: note ? [{ at: now(), author: "Pengguna", text: note }] : [], activity: [{ at: now(), text: "Tugas manual dibuat oleh Pengguna" }] }]);
       return id;
     },
     setPic: (id, pic) => { const prev = tasks.find((t) => t.id === id)?.pic; setPics((c) => ({ ...c, [id]: pic })); log(id, `PIC diubah dari ${prev} ke ${pic}`); },
-    addNote: (id, text, author = "Dimas Pratama") => setNotes((c) => ({ ...c, [id]: [...(c[id] ?? []), { at: now(), author, text }] })),
+    addNote: (id, text, author = "Pengguna") => setNotes((c) => ({ ...c, [id]: [...(c[id] ?? []), { at: now(), author, text }] })),
     setManualStatus: (id, status) => { setStatuses((c) => ({ ...c, [id]: status })); log(id, `Status diubah ke ${status}`); },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

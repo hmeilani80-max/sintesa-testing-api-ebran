@@ -3,7 +3,7 @@
 -- Assertions only: no application data is inserted, updated, or deleted.
 
 BEGIN;
-SELECT plan(66);
+SELECT plan(68);
 
 SELECT has_table('public', 'app_state');
 SELECT has_table('public', 'production_approval_events');
@@ -216,6 +216,23 @@ SELECT is(
 SELECT ok(
   to_regclass('public.arsip_items') IS NULL,
   'local-only arsip_items proposal is excluded from production baseline'
+);
+
+
+SELECT is(
+  (SELECT count(*)::integer FROM information_schema.role_table_grants
+   WHERE table_schema='public' AND left(table_name,8)<>'situasi_' AND grantee='anon'),
+  42,
+  'non-Situasi anon table grants match the observed production ACL (six tables x seven privileges)'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM information_schema.routine_privileges
+   WHERE specific_schema='public'
+     AND routine_name IN ('production_save_item','persist_social_campaign_atomic')
+     AND grantee IN ('authenticated','service_role')
+     AND privilege_type='EXECUTE'),
+  4,
+  'the two non-Situasi RPCs are executable by authenticated and service_role'
 );
 
 SELECT * FROM finish();

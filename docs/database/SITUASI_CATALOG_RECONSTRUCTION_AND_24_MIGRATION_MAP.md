@@ -70,7 +70,7 @@ The companion file reconstructs all 22 `public.situasi_*` tables from catalog co
 23. 20261126204348 `enable_situasi_apify_realtime` → Supabase 20261127030100
 24. 20261127000800 `enforce_social_campaign_child_ownership` → exact Supabase file
 
-Thus the 10 Drizzle files map to remote #1–#10; 13 Supabase files map to remote #11–#24; the remaining four Supabase files are local-only. Entries #5 and #16 retain their approved provenance-exception labels.
+Thus the 10 Drizzle files contain nine sources for remote ledger entries (#1–#4 and #6–#10) plus Drizzle 0001, whose access-policy effect is present in production but has no distinct ledger row. The 17 Supabase files contain 13 sources corresponding to remote entries #11–#15 and #17–#24, plus four local-only files. Remote entries #5 and #16 have no original source SQL and retain their approved semantic provenance-exception labels. The full 24-entry reconciliation is therefore 9 Drizzle sources + 13 Supabase sources + 2 approved semantic exceptions.
 
 ## Situasi object details
 
@@ -84,6 +84,17 @@ Thus the 10 Drizzle files map to remote #1–#10; 13 Supabase files map to remot
 ## Grants anomaly (preserved, not remediated)
 
 Production ACLs grant `anon` all table privileges on `situasi_rss_ingestion_runs`, `situasi_topic_monitoring`, and `situasi_topics`; `anon` has SELECT/REFERENCES/TRIGGER/TRUNCATE/MAINTAIN on both Apify tables. The policies remain authenticated-only, so RLS has no anon row policy. The semantic SQL reproduces these observed grants for fidelity. Least-privilege revocation should be a separately reviewed/approved change, not silently mixed into this reconstruction.
+
+## Separated SQL artifacts
+
+The four operation classes are now stored separately from the catalog-derived schema SQL:
+
+- `reconstruction/data-operations/demo_seed_only.sql` — Drizzle 0003 and 0004 illustrative seed statements.
+- `reconstruction/data-operations/backfill_app_state_only.sql` — Drizzle 0006 Strategi and 0007 Produksi backfill statements.
+- `reconstruction/data-operations/normalize_production_event_keys_only.sql` — exact Drizzle 0008 event-key normalization.
+- `reconstruction/data-operations/ews_recalculation_only.sql` — one-time EWS recalculation and stale-risk re-evaluation data statements extracted from Supabase #15 and #17.
+
+All four are provenance/audit artifacts under `docs/`, not executable migrations. They require separate review and are excluded from clean-install CI.
 
 ## Four-way separation
 

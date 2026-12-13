@@ -38,6 +38,7 @@ jobs:
           src/features/aksi/prompt-templates.test.ts
           src/features/strategi/context.tsx
           src/features/strategi/repository.ts
+          src/features/strategi/repository.test.ts
           src/routes/_authenticated/aksi.produksi.index.tsx
           src/integrations/supabase/types.ts
           --rule 'prettier/prettier: off'

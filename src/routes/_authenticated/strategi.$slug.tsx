@@ -45,7 +45,7 @@ export const Route = createFileRoute("/_authenticated/strategi/$slug")({
 
 function StrategyDetail() {
   const { slug } = Route.useParams();
-  const { strategies, updateStrategy, sendToAction } = useStrategies();
+  const { strategies, updateStrategy, sendToAction, loading } = useStrategies();
   const { findings, topics } = useSituations();
   const navigate = useNavigate();
   const strategy = strategies.find((s) => s.slug === slug);
@@ -88,6 +88,7 @@ function StrategyDetail() {
     return () => { active = false; };
   }, [strategy?.situationSlug]);
 
+  if (!strategy && loading) return <div className="p-8 text-sm text-muted-foreground">Memuat Strategi dari database…</div>;
   if (!strategy) throw notFound();
   const situation = [...topics, ...findings].find((s) => s.slug === strategy.situationSlug);
   const ctx = getStrategyContext(strategy, situation);
@@ -195,7 +196,7 @@ function StrategyDetail() {
             <span className="flex items-center gap-1.5">Status: <StatusBadge status={strategy.status} /></span>
           </div>
         </div>
-        <Button onClick={() => { sendToAction(strategy.slug); navigate({ to: "/aksi/produksi" }); }}>Lanjutkan ke Aksi<ArrowRight /></Button>
+        <Button onClick={async () => { try { await sendToAction(strategy.slug); navigate({ to: "/aksi/produksi" }); } catch (cause) { toast.error(cause instanceof Error ? cause.message : "Gagal meneruskan Strategi"); } }}>Lanjutkan ke Aksi<ArrowRight /></Button>
       </header>
 
       <Tabs value={tab} onValueChange={setTab} className="mt-5">
@@ -212,7 +213,7 @@ function StrategyDetail() {
           </section>
           <SummaryBlock title="Ringkasan Konteks" copy={contextSummary} highlights={contextHighlights} />
           <div className="grid gap-4 lg:grid-cols-2">
-            <Panel title="Tujuan Strategi" action={<Button variant="ghost" size="sm" onClick={() => { if (editing) updateStrategy(strategy.slug, { objective }); setEditing(!editing); }}>{editing ? "Simpan" : "Edit"}</Button>}>
+            <Panel title="Tujuan Strategi" action={<Button variant="ghost" size="sm" onClick={async () => { if (editing) { try { await updateStrategy(strategy.slug, { objective }); setEditing(false); toast.success("Strategi tersimpan"); } catch (cause) { toast.error(cause instanceof Error ? cause.message : "Gagal menyimpan Strategi"); } } else { setEditing(true); } }}>{editing ? "Simpan" : "Edit"}</Button>}>
               {editing ? <Textarea aria-label="Tujuan strategi" value={objective} onChange={(e) => setObjective(e.target.value)} /> : <p className="text-sm leading-6">{strategy.objective}</p>}
             </Panel>
             <Panel title="Fokus Utama"><div className="grid gap-2 sm:grid-cols-2">{["Informasi Faktual", "Klarifikasi Informasi Tidak Terverifikasi", "Perluasan Jangkauan Informasi Resmi", "Penyesuaian Pesan per Kanal"].map((f) => <div key={f} className="rounded-md border border-border bg-secondary/40 px-3 py-2 text-xs">{f}</div>)}</div></Panel>
@@ -255,7 +256,7 @@ function StrategyDetail() {
           <Panel title="Simulasi Skenario" description="Perbandingan sederhana pendekatan komunikasi. Anda tetap dapat memilih pendekatan lain.">
             <div className="grid gap-3 lg:grid-cols-3">
               {scenarios.map((s) => (
-                <button key={s.key} type="button" aria-pressed={approach === s.key} onClick={() => updateStrategy(strategy.slug, { approach: s.key })} className={cn("rounded-md border p-4 text-left transition-colors", approach === s.key ? "border-brand bg-brand/10" : "border-border hover:border-muted-foreground")}>
+                <button key={s.key} type="button" aria-pressed={approach === s.key} onClick={async () => { try { await updateStrategy(strategy.slug, { approach: s.key }); toast.success("Pendekatan strategi tersimpan"); } catch (cause) { toast.error(cause instanceof Error ? cause.message : "Gagal menyimpan Strategi"); } }} className={cn("rounded-md border p-4 text-left transition-colors", approach === s.key ? "border-brand bg-brand/10" : "border-border hover:border-muted-foreground")}>
                   <p className="text-sm font-semibold">{s.label}</p>
                   {s.key === recommended && <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-primary"><Sparkles className="size-3" />Direkomendasikan berdasarkan Situasi</p>}
                   <dl className="mt-3 space-y-1.5 text-xs">{[["Fokus", s.focus], ["Kekuatan", s.strength], ["Estimasi kecepatan", s.speed], ["Potensi jangkauan", s.reach]].map(([l, v]) => <div key={l} className="flex justify-between gap-3"><dt className="text-muted-foreground">{l}</dt><dd className="text-right">{v}</dd></div>)}</dl>

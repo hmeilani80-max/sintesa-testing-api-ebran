@@ -113,3 +113,30 @@ Prompt-template rows and local-only taxonomy catalog rows are application config
 - Do not include four local-only Supabase migrations in production path until separately approved.
 - Do not add the CI readiness marker or claim test pass until a disposable DB applies the final canonical chain and pgTAP tests pass.
 - No production DDL/DML, migration push/repair, secret changes, or deployment occurred.
+
+
+## Non-Situasi catalog reconciliation (read-only, 2026-12-14)
+
+The live catalog confirms 17 non-Situasi tables. Their catalog-derived object inventory is:
+
+| Object | Count |
+|---|---:|
+| Tables | 17 |
+| Columns | 180 |
+| Constraints | 92 |
+| Indexes (including constraint-backed indexes) | 45 |
+| RLS policies | 37 |
+| Functions / RPCs | 2 |
+| Triggers | 0 |
+| Realtime publication members | 0 |
+| Tables with RLS disabled | 0 |
+
+The two non-Situasi functions are `production_save_item(jsonb)` and `persist_social_campaign_atomic(jsonb,jsonb,jsonb,jsonb,jsonb)`. Their bodies are taken from `pg_get_functiondef`; table columns/defaults, constraints, non-constraint indexes, RLS policies and effective grants are catalog-derived.
+
+The combined file `reconstruction/sintesa_39_table_clean_install_baseline.semantic.sql` now assembles the 17 non-Situasi tables/objects and the 22-table Situasi semantic reconstruction into one ordered schema-only artifact. It creates all non-Situasi tables before adding their constraints, then indexes, RLS/policies, function definitions and function ACLs; the Situasi catalog section follows. It is intentionally under `docs/`, not `supabase/migrations/`, because the historical 24-entry migration chain has not yet been canonicalized.
+
+### Non-Situasi ACL anomaly (preserved, not remediated)
+
+The production catalog grants `anon` all seven table privileges (`DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE`) on `production_snapshot_imports` and all five `social_campaign_*` tables. The baseline reproduces those observed grants for fidelity; it does not silently tighten access. The RLS policies remain the row-level boundary. Review least-privilege changes separately before production use.
+
+The disposable baseline workflow `.github/workflows/database-semantic-baseline.yml` starts a fresh local Supabase stack, applies the single semantic baseline with `psql`, and runs the pgTAP contract. This workflow tests the catalog reconstruction from a clean database; it does **not** prove that the existing historical migration chain is canonical or safe to replay. The original `database-clean-install.yml` readiness gate remains in place until migration-history adoption/squash is separately resolved.

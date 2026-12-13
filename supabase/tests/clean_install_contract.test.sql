@@ -3,7 +3,7 @@
 -- Assertions only: no application data is inserted, updated, or deleted.
 
 BEGIN;
-SELECT plan(45);
+SELECT plan(57);
 
 SELECT has_table('public', 'app_state');
 SELECT has_table('public', 'production_approval_events');
@@ -91,6 +91,72 @@ SELECT ok(
 SELECT ok(
   to_regprocedure('public.persist_social_campaign_atomic(jsonb,jsonb,jsonb,jsonb,jsonb)') IS NOT NULL,
   'persist_social_campaign_atomic(jsonb,jsonb,jsonb,jsonb,jsonb) RPC exists'
+);
+
+
+SELECT is(
+  (SELECT count(*)::integer FROM pg_class c
+   JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+     AND c.relname LIKE 'situasi\\_%' ESCAPE '\\'),
+  22,
+  'Situasi schema contains exactly the 22 catalog-reconciled tables'
+);
+
+SELECT is(
+  (SELECT count(*)::integer FROM pg_constraint c
+   JOIN pg_class t ON t.oid = c.conrelid
+   JOIN pg_namespace n ON n.oid = t.relnamespace
+   WHERE n.nspname = 'public' AND t.relname LIKE 'situasi\\_%' ESCAPE '\\'),
+  60,
+  'Situasi constraints match the production catalog inventory'
+);
+
+SELECT is(
+  (SELECT count(*)::integer FROM pg_indexes i
+   WHERE i.schemaname = 'public' AND i.tablename LIKE 'situasi\\_%' ESCAPE '\\'
+     AND NOT EXISTS (
+       SELECT 1 FROM pg_constraint c
+       WHERE c.conindid = to_regclass('public.' || quote_ident(i.indexname))
+     )),
+  30,
+  'Situasi non-constraint indexes match the production catalog inventory'
+);
+
+SELECT ok(to_regprocedure('public.refresh_situasi_ews_for_topic(text)') IS NOT NULL,
+  'refresh_situasi_ews_for_topic(text) exists');
+SELECT ok(to_regprocedure('public.handle_situasi_observation_ews()') IS NOT NULL,
+  'handle_situasi_observation_ews() exists');
+SELECT ok(to_regprocedure('public.clear_stale_situasi_finding_risk()') IS NOT NULL,
+  'clear_stale_situasi_finding_risk() exists');
+SELECT ok(to_regprocedure('public.ingest_situasi_rss_observation(text,text,text,text,timestamptz,text,jsonb)') IS NOT NULL,
+  'ingest_situasi_rss_observation(...) exists');
+SELECT ok(to_regprocedure('public.ingest_situasi_apify_observation(text,text,text,text,text,timestamptz,text,text,jsonb)') IS NOT NULL,
+  'ingest_situasi_apify_observation(...) exists');
+
+SELECT ok(EXISTS (
+  SELECT 1 FROM pg_trigger
+  WHERE tgname = 'situasi_findings_clear_stale_risk' AND NOT tgisinternal
+), 'findings stale-risk trigger exists');
+SELECT ok(EXISTS (
+  SELECT 1 FROM pg_trigger
+  WHERE tgname = 'situasi_observations_refresh_ews' AND NOT tgisinternal
+), 'observation EWS refresh trigger exists');
+
+SELECT is(
+  (SELECT count(*)::integer FROM pg_publication_tables
+   WHERE pubname = 'supabase_realtime' AND schemaname = 'public'
+     AND tablename LIKE 'situasi\\_%' ESCAPE '\\'),
+  6,
+  'exactly six Situasi tables are members of supabase_realtime'
+);
+
+SELECT is(
+  (SELECT count(*)::integer FROM pg_policies
+   WHERE schemaname = 'public' AND tablename LIKE 'situasi\\_%'
+     AND roles::text LIKE '%anon%'),
+  0,
+  'Situasi RLS policies do not grant row access to anon'
 );
 
 SELECT * FROM finish();

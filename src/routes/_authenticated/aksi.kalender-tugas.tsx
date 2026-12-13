@@ -16,7 +16,7 @@ import { Stat, StatusPill, Trail } from "@/features/aksi/components";
 import { aksiHead } from "@/features/aksi/meta";
 import { useTugas } from "@/features/aksi/tugas-context";
 import {
-  effectiveStatus, filterTasks, fmtDue, NOW, PEOPLE, SITUATIONS, SOURCES, STATUS_FILTERS, summarize, TEAMS, teamOf,
+  currentDateTime, effectiveStatus, filterTasks, fmtDue, PEOPLE, SOURCES, STATUS_FILTERS, summarize, TEAMS, teamOf,
   type BaseStatus, type Filters, type Task, type TaskSource, type TaskStatus,
 } from "@/features/aksi/tugas";
 import { cn } from "@/lib/utils";
@@ -34,8 +34,8 @@ const iso = (x: Date) => x.toISOString().slice(0, 10);
 const addDays = (s: string, n: number) => { const x = d(s); x.setUTCDate(x.getUTCDate() + n); return iso(x); };
 const weekStart = (s: string) => addDays(s, -((d(s).getUTCDay() + 6) % 7));
 const label = (s: string) => `${d(s).getUTCDate()} ${MONTHS[d(s).getUTCMonth()]} ${d(s).getUTCFullYear()}`;
-const sameDay = (t: Task, day: string) => t.due.startsWith(day);
-const byDue = (a: Task, b: Task) => a.due.localeCompare(b.due);
+const sameDay = (t: Task, day: string) => !!t.due && t.due.startsWith(day);
+const byDue = (a: Task, b: Task) => (a.due ?? "9999").localeCompare(b.due ?? "9999");
 
 function KalenderTugasPage() {
   const { tasks } = useTugas();
@@ -44,6 +44,7 @@ function KalenderTugasPage() {
   const [filters, setFilters] = useState<Filters>({ situation: "Semua", sources: [], team: "Semua", statuses: [], q: "" });
   const [adding, setAdding] = useState(false);
   const shown = useMemo(() => filterTasks(tasks, filters), [tasks, filters]);
+  const situations = useMemo(() => [...new Set(tasks.map((task) => task.situation).filter((value) => value && value !== "Tanpa situasi"))].sort(), [tasks]);
   const sum = summarize(tasks);
   const open = (id?: string) => navigate({ search: { task: id }, replace: true });
   const selected = tasks.find((t) => t.id === openId);
@@ -60,13 +61,13 @@ function KalenderTugasPage() {
         <Stat value={sum.waiting} label="Menunggu Persetujuan" />
         <Stat value={<span className={sum.late ? "text-destructive" : undefined}>{sum.late}</span>} label="Terlambat" />
       </div>
-      <p className="mb-5 text-[11px] text-muted-foreground">Tugas dibuat otomatis dari Produksi, Persetujuan, Distribusi Sosial, dan Distribusi News; statusnya mengikuti modul asal. Per {fmtDue(NOW)} WIB.</p>
+      <p className="mb-5 text-[11px] text-muted-foreground">Tugas dibuat otomatis dari Produksi, Persetujuan, Distribusi Sosial, dan Distribusi News; statusnya mengikuti modul asal. Tenggat hanya ditampilkan jika ditentukan pada pekerjaan sumber; tugas tanpa tenggat tetap tersedia di daftar.</p>
 
       <section className="mb-5 space-y-3 rounded-lg border border-border bg-card p-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="space-y-1"><Label className="text-xs">Situasi / Strategi</Label>
             <Select value={filters.situation} onValueChange={(v) => setFilters((f) => ({ ...f, situation: v }))}><SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent><SelectItem value="Semua">Semua</SelectItem>{SITUATIONS.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
+              <SelectContent><SelectItem value="Semua">Semua</SelectItem>{situations.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
           <div className="space-y-1"><Label className="text-xs">PIC</Label>
             <Select value={filters.team} onValueChange={(v) => setFilters((f) => ({ ...f, team: v }))}><SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent><SelectItem value="Semua">Semua Petugas</SelectItem>{TEAMS.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
@@ -84,7 +85,7 @@ function KalenderTugasPage() {
       </Tabs>
 
       <TaskDetail task={selected} onClose={() => open(undefined)} />
-      <AddTask open={adding} onClose={() => setAdding(false)} onCreated={(id) => open(id)} />
+      <AddTask open={adding} situations={situations} onClose={() => setAdding(false)} onCreated={(id) => open(id)} />
     </PageShell>
   );
 }
@@ -99,7 +100,7 @@ function Chips({ label: l, items, active, onToggle }: { label: string; items: st
 function EventCard({ t, onOpen, compact }: { t: Task; onOpen: (id: string) => void; compact?: boolean }) {
   const st = effectiveStatus(t);
   return <button type="button" onClick={() => onOpen(t.id)} className={cn("w-full rounded-md border border-border bg-background/60 p-2 text-left hover:border-primary/50", st === "Terlambat" && "border-destructive/50")}>
-    <p className="text-[10px] font-semibold text-muted-foreground">{t.due.slice(11)} · {t.source}</p>
+    <p className="text-[10px] font-semibold text-muted-foreground">{t.due ? `${t.due.slice(11)} · ` : "Tanpa tenggat · "}{t.source}</p>
     <p className={cn("mt-0.5 text-xs font-medium leading-snug", compact && "line-clamp-2")}>{t.title}</p>
     {!compact && <p className="mt-0.5 text-[10px] text-muted-foreground">{t.kind}</p>}
     <div className="mt-1.5 flex flex-wrap items-center gap-1.5"><StatusPill value={st} /><span className="truncate text-[10px] text-muted-foreground">{t.pic}</span></div>
@@ -108,9 +109,9 @@ function EventCard({ t, onOpen, compact }: { t: Task; onOpen: (id: string) => vo
 
 function CalendarView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) => void }) {
   const [mode, setMode] = useState<"Bulan" | "Minggu" | "Hari">("Minggu");
-  const [anchor, setAnchor] = useState(NOW.slice(0, 10));
-  const sorted = [...tasks].sort(byDue);
-  const today = NOW.slice(0, 10);
+  const today = currentDateTime().slice(0, 10);
+  const [anchor, setAnchor] = useState(today);
+  const sorted = tasks.filter((task) => task.due).sort(byDue);
   const shift = (dir: number) => {
     if (mode === "Hari") setAnchor(addDays(anchor, dir));
     else if (mode === "Minggu") setAnchor(addDays(anchor, dir * 7));
@@ -145,7 +146,7 @@ function CalendarView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) =
     </div>}
 
     {mode === "Hari" && <div className="space-y-2">
-      {sorted.filter((t) => sameDay(t, anchor)).map((t) => <div key={t.id} className="grid grid-cols-[3.5rem_1fr] gap-3"><span className="pt-2 text-xs font-semibold text-muted-foreground">{t.due.slice(11)}</span><EventCard t={t} onOpen={onOpen} /></div>)}
+      {sorted.filter((t) => sameDay(t, anchor)).map((t) => <div key={t.id} className="grid grid-cols-[3.5rem_1fr] gap-3"><span className="pt-2 text-xs font-semibold text-muted-foreground">{t.due?.slice(11)}</span><EventCard t={t} onOpen={onOpen} /></div>)}
       {!sorted.some((t) => sameDay(t, anchor)) && <p className="py-6 text-center text-xs text-muted-foreground">Tidak ada pekerjaan terjadwal pada hari ini.</p>}
     </div>}
 
@@ -157,7 +158,7 @@ function CalendarView({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) =
           const items = sorted.filter((t) => sameDay(t, day)); const inMonth = day.slice(0, 7) === anchor.slice(0, 7);
           return <div key={day} className={cn("min-h-24 rounded border border-border p-1", !inMonth && "opacity-40", day === today && "border-primary/50")}>
             <button type="button" className="text-[10px] font-semibold hover:underline" onClick={() => { setAnchor(day); setMode("Hari"); }}>{d(day).getUTCDate()}</button>
-            {items.slice(0, 3).map((t) => <button key={t.id} type="button" onClick={() => onOpen(t.id)} className={cn("mt-0.5 block w-full truncate rounded bg-secondary px-1 text-left text-[10px] hover:bg-accent", effectiveStatus(t) === "Terlambat" && "text-destructive")}>{t.due.slice(11)} {t.title}</button>)}
+            {items.slice(0, 3).map((t) => <button key={t.id} type="button" onClick={() => onOpen(t.id)} className={cn("mt-0.5 block w-full truncate rounded bg-secondary px-1 text-left text-[10px] hover:bg-accent", effectiveStatus(t) === "Terlambat" && "text-destructive")}>{t.due?.slice(11)} {t.title}</button>)}
             {items.length > 3 && <button type="button" className="mt-0.5 text-[10px] text-muted-foreground hover:underline" onClick={() => { setAnchor(day); setMode("Hari"); }}>+{items.length - 3} lainnya</button>}
           </div>;
         })}
@@ -239,9 +240,9 @@ function TaskDetail({ task: t, onClose }: { task?: Task | undefined; onClose: ()
   </Sheet>;
 }
 
-function AddTask({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: string) => void }) {
+function AddTask({ open, situations, onClose, onCreated }: { open: boolean; situations: string[]; onClose: () => void; onCreated: (id: string) => void }) {
   const { addTask } = useTugas();
-  const [f, setF] = useState({ title: "", pic: "Andi", due: "2026-10-10T10:00", situation: "", note: "" });
+  const [f, setF] = useState(() => ({ title: "", pic: "Belum Ditentukan", due: currentDateTime(), situation: "", note: "" }));
   return <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
     <DialogContent>
       <DialogHeader><DialogTitle>Tambah Tugas</DialogTitle></DialogHeader>
@@ -254,7 +255,7 @@ function AddTask({ open, onClose, onCreated }: { open: boolean; onClose: () => v
           <div className="space-y-1"><Label htmlFor="td">Tenggat</Label><Input id="td" type="datetime-local" value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} /></div>
         </div>
         <div className="space-y-1"><Label>Terkait Situasi/Strategi (opsional)</Label><Select value={f.situation || "none"} onValueChange={(v) => setF({ ...f, situation: v === "none" ? "" : v })}><SelectTrigger><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value="none">Tidak terkait</SelectItem>{SITUATIONS.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
+          <SelectContent><SelectItem value="none">Tidak terkait</SelectItem>{situations.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent></Select></div>
         <div className="space-y-1"><Label htmlFor="tn">Catatan (opsional)</Label><Textarea id="tn" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></div>
       </div>
       <DialogFooter><Button variant="outline" onClick={onClose}>Batal</Button>

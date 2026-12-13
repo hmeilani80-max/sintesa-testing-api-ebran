@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feat/github-prompt-manager]
+    branches: [main, feat/github-prompt-manager, "fix/**"]
 
 jobs:
   verify:
@@ -35,6 +35,14 @@ jobs:
           src/features/aksi/prompt-templates.test.ts
           src/routes/_authenticated/aksi.produksi.index.tsx
           src/integrations/supabase/types.ts
+          --rule 'prettier/prettier: off'
+      - name: Lint changed Kalender & Tugas files
+        run: >-
+          bunx eslint
+          src/features/aksi/tugas.ts
+          src/features/aksi/tugas-context.tsx
+          src/routes/_authenticated/aksi.kalender-tugas.tsx
+          src/test/kalender-tugas.test.ts
           --rule 'prettier/prettier: off'
       - name: Build
         run: bun run build

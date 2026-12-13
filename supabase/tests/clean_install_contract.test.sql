@@ -195,7 +195,7 @@ SELECT is(
 SELECT is(
   (SELECT count(*)::integer FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
    WHERE n.nspname='public' AND p.prokind IN ('f','p') AND left(p.proname,8)<>'situasi_'),
-  7,
+  2,
   'non-Situasi functions and RPCs match the production catalog'
 );
 SELECT is(

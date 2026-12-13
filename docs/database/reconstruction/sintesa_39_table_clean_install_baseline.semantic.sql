@@ -651,8 +651,6 @@ GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE pub
 GRANT DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE public.strategi_strategy_versions TO service_role;
 
 -- SECTION C: non-Situasi RPC definitions and function ACLs
-REVOKE ALL ON FUNCTION clear_stale_situasi_finding_risk() FROM PUBLIC;
-
 CREATE OR REPLACE FUNCTION public.clear_stale_situasi_finding_risk()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -693,10 +691,6 @@ end;
 $function$
 
 
-REVOKE ALL ON FUNCTION handle_situasi_observation_ews() FROM PUBLIC;
-
-REVOKE ALL ON FUNCTION ingest_situasi_apify_observation(text,text,text,text,text,timestamp with time zone,text,text,jsonb) FROM PUBLIC;
-
 CREATE OR REPLACE FUNCTION public.ingest_situasi_apify_observation(p_topic_slug text, p_platform text, p_actor text, p_content text, p_narrative text, p_observed_at timestamp with time zone, p_source_url text, p_region text DEFAULT NULL::text, p_metadata jsonb DEFAULT '{}'::jsonb)
  RETURNS boolean
  LANGUAGE plpgsql
@@ -732,8 +726,6 @@ begin
 end;
 $function$
 
-
-REVOKE ALL ON FUNCTION ingest_situasi_rss_observation(text,text,text,text,timestamp with time zone,text,jsonb) FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION public.ingest_situasi_rss_observation(p_topic_slug text, p_actor text, p_content text, p_narrative text, p_observed_at timestamp with time zone, p_source_url text, p_metadata jsonb DEFAULT '{}'::jsonb)
  RETURNS boolean
@@ -854,10 +846,6 @@ end;
 $function$
 
 
-REVOKE ALL ON FUNCTION persist_social_campaign_atomic(jsonb,jsonb,jsonb,jsonb,jsonb) FROM PUBLIC;
-
-REVOKE ALL ON FUNCTION production_save_item(jsonb) FROM PUBLIC;
-
 CREATE OR REPLACE FUNCTION public.production_save_item(p_item jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -963,8 +951,6 @@ begin
 end;
 $function$
 
-
-REVOKE ALL ON FUNCTION refresh_situasi_ews_for_topic(text) FROM PUBLIC;
 
 CREATE OR REPLACE FUNCTION public.refresh_situasi_ews_for_topic(p_topic_slug text)
  RETURNS void
@@ -1094,6 +1080,20 @@ begin
   end if;
 end $function$
 
+
+REVOKE ALL ON FUNCTION clear_stale_situasi_finding_risk() FROM PUBLIC;
+
+REVOKE ALL ON FUNCTION handle_situasi_observation_ews() FROM PUBLIC;
+
+REVOKE ALL ON FUNCTION ingest_situasi_apify_observation(text,text,text,text,text,timestamp with time zone,text,text,jsonb) FROM PUBLIC;
+
+REVOKE ALL ON FUNCTION ingest_situasi_rss_observation(text,text,text,text,timestamp with time zone,text,jsonb) FROM PUBLIC;
+
+REVOKE ALL ON FUNCTION persist_social_campaign_atomic(jsonb,jsonb,jsonb,jsonb,jsonb) FROM PUBLIC;
+
+REVOKE ALL ON FUNCTION production_save_item(jsonb) FROM PUBLIC;
+
+REVOKE ALL ON FUNCTION refresh_situasi_ews_for_topic(text) FROM PUBLIC;
 
 GRANT EXECUTE ON FUNCTION clear_stale_situasi_finding_risk() TO service_role;
 

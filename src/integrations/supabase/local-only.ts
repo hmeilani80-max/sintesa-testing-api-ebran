@@ -12,23 +12,53 @@ type LocalOnlyDatabase = {
     Tables: {
       arsip_items: {
         Row: {
-          id: string; title: string; jenis: string; label: string; modul: string;
-          reference_id: string | null; owner_name: string; unit_name: string;
-          classification: string; snapshot: Json; created_by: string | null;
-          updated_by: string | null; created_at: string; updated_at: string;
+          id: string;
+          title: string;
+          jenis: string;
+          label: string;
+          modul: string;
+          reference_id: string | null;
+          owner_name: string;
+          unit_name: string;
+          classification: string;
+          snapshot: Json;
+          created_by: string | null;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
           search_document: string;
         };
         Insert: {
-          id: string; title: string; jenis: string; label: string; modul: string;
-          reference_id?: string | null; owner_name?: string; unit_name?: string;
-          classification: string; snapshot: Json; created_by?: string | null;
-          updated_by?: string | null; created_at?: string; updated_at?: string;
+          id: string;
+          title: string;
+          jenis: string;
+          label: string;
+          modul: string;
+          reference_id?: string | null;
+          owner_name?: string;
+          unit_name?: string;
+          classification: string;
+          snapshot: Json;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
         };
         Update: {
-          id?: string; title?: string; jenis?: string; label?: string; modul?: string;
-          reference_id?: string | null; owner_name?: string; unit_name?: string;
-          classification?: string; snapshot?: Json; created_by?: string | null;
-          updated_by?: string | null; created_at?: string; updated_at?: string;
+          id?: string;
+          title?: string;
+          jenis?: string;
+          label?: string;
+          modul?: string;
+          reference_id?: string | null;
+          owner_name?: string;
+          unit_name?: string;
+          classification?: string;
+          snapshot?: Json;
+          created_by?: string | null;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
         };
         Relationships: [];
       };

@@ -93,8 +93,12 @@ function RiskForecast() {
   const situation = [...topics, ...findings].find((item) => item.slug === slug);
   if (!situation) throw notFound();
   const [profile, setProfile] = useState<PersistedRiskProfile>(emptyRiskProfile);
-  const [trendRows, setTrendRows] = useState<{ date: string; actual: number | null; forecast: number | null; volume: number }[]>([]);
-  const [historyRows, setHistoryRows] = useState<{ time: string; event: string; status: string }[]>([]);
+  const [trendRows, setTrendRows] = useState<
+    { date: string; actual: number | null; forecast: number | null; volume: number }[]
+  >([]);
+  const [historyRows, setHistoryRows] = useState<{ time: string; event: string; status: string }[]>(
+    [],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -110,7 +114,11 @@ function RiskForecast() {
             new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10),
           )
           .order("period_date", { ascending: true }),
-        supabase.from("situasi_ews").select("slug,data_quality").eq("topic_slug", slug).maybeSingle(),
+        supabase
+          .from("situasi_ews")
+          .select("slug,data_quality")
+          .eq("topic_slug", slug)
+          .maybeSingle(),
       ]);
       if (cancelled) return;
       const row = riskResult.data;

@@ -63,11 +63,30 @@ function SituationSummary() {
   const situation = [...topics, ...findings].find((item) => item.slug === slug);
   if (!situation) throw notFound();
   const [filters, setFilters] = useState<ActiveFilter[]>([]);
-  const [trendRows, setTrendRows] = useState<{ date: string; fullDate: string; volume: number }[]>([]);
-  const [actorRows, setActorRows] = useState<{ name: string; category: string; platform: string; interactions: number; reach: string; influence: string; cluster: string; narrative: string }[]>([]);
-  const [narrativeRows, setNarrativeRows] = useState<{ name: string; volume: number; actors: number; growth: string }[]>([]);
-  const [regionRows, setRegionRows] = useState<{ name: string; volume: number; growth: string }[]>([]);
-  const [sentimentRows, setSentimentRows] = useState<{ name: string; value: number; fill: string }[]>([]);
+  const [trendRows, setTrendRows] = useState<{ date: string; fullDate: string; volume: number }[]>(
+    [],
+  );
+  const [actorRows, setActorRows] = useState<
+    {
+      name: string;
+      category: string;
+      platform: string;
+      interactions: number;
+      reach: string;
+      influence: string;
+      cluster: string;
+      narrative: string;
+    }[]
+  >([]);
+  const [narrativeRows, setNarrativeRows] = useState<
+    { name: string; volume: number; actors: number; growth: string }[]
+  >([]);
+  const [regionRows, setRegionRows] = useState<{ name: string; volume: number; growth: string }[]>(
+    [],
+  );
+  const [sentimentRows, setSentimentRows] = useState<
+    { name: string; value: number; fill: string }[]
+  >([]);
   const [recordRows, setRecordRows] = useState<DetailRecord[]>([]);
   const [warningCount, setWarningCount] = useState(0);
 

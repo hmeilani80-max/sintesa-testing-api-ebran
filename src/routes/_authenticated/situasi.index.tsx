@@ -22,7 +22,6 @@ import type { SituationEntry } from "@/features/situasi/data";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
-
 export const Route = createFileRoute("/_authenticated/situasi/")({
   head: () => ({
     meta: [

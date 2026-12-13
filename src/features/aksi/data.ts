@@ -30,7 +30,8 @@ export type ProductionContent = {
 export type HistoryEntry = { version: number; label: "Generated" | "Regenerated" | "Edited" | "Diajukan" | "Approved" | "Perlu Revisi" | "Ditolak"; at: string };
 export type ProductionItem = {
   id: string; title: string; type: OutputType; family: OutputFamily; dest: Destination[];
-  source: "Strategi" | "Manual"; strategySlug?: string | undefined; strategyTitle?: string | undefined; situationSlug?: string | undefined; situationName?: string | undefined;\n  strategyVersion?: number | undefined; handoffId?: string | undefined; sourceTaskIds?: string[] | undefined; sourceTaskTitles?: string[] | undefined;
+  source: "Strategi" | "Manual"; strategySlug?: string | undefined; strategyTitle?: string | undefined; situationSlug?: string | undefined; situationName?: string | undefined;
+  strategyVersion?: number | undefined; handoffId?: string | undefined; sourceTaskIds?: string[] | undefined; sourceTaskTitles?: string[] | undefined;
   brief: ProductionBrief; status: ProductionStatus; approval: ApprovalStatus | null; version: number; variant: number;
   content: ProductionContent; history: HistoryEntry[]; reviewNote?: string | undefined; updated: string;
   approvals: ApprovalRecord[]; submittedBy?: string | undefined; submittedAt?: string | undefined; submittedDay?: SubmittedDay | undefined;

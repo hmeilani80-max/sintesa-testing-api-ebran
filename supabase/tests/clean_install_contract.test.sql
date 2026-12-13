@@ -3,7 +3,7 @@
 -- Assertions only: no application data is inserted, updated, or deleted.
 
 BEGIN;
-SELECT plan(57);
+SELECT plan(66);
 
 SELECT has_table('public', 'app_state');
 SELECT has_table('public', 'production_approval_events');
@@ -157,6 +157,63 @@ SELECT is(
      AND roles::text LIKE '%anon%'),
   0,
   'Situasi RLS policies do not grant row access to anon'
+);
+
+
+-- Non-Situasi catalog contract: 17 tables / 180 columns / 92 constraints / 45 indexes.
+SELECT is(
+  (SELECT count(*)::integer FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+   WHERE n.nspname='public' AND c.relkind IN ('r','p') AND left(c.relname,8)<>'situasi_'),
+  17,
+  'non-Situasi schema contains exactly 17 catalog-reconciled tables'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM information_schema.columns
+   WHERE table_schema='public' AND left(table_name,8)<>'situasi_'),
+  180,
+  'non-Situasi columns match the production catalog'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM pg_constraint c
+   JOIN pg_class t ON t.oid=c.conrelid JOIN pg_namespace n ON n.oid=t.relnamespace
+   WHERE n.nspname='public' AND left(t.relname,8)<>'situasi_'),
+  92,
+  'non-Situasi constraints match the production catalog'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM pg_indexes
+   WHERE schemaname='public' AND left(tablename,8)<>'situasi_'),
+  45,
+  'non-Situasi indexes match the production catalog'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM pg_policies
+   WHERE schemaname='public' AND left(tablename,8)<>'situasi_'),
+  37,
+  'non-Situasi RLS policies match the production catalog'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+   WHERE n.nspname='public' AND p.prokind IN ('f','p') AND left(p.proname,8)<>'situasi_'),
+  7,
+  'non-Situasi functions and RPCs match the production catalog'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM information_schema.triggers
+   WHERE trigger_schema='public' AND left(event_object_table,8)<>'situasi_'),
+  0,
+  'non-Situasi tables have no catalog triggers'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM pg_publication_tables
+   WHERE pubname='supabase_realtime' AND schemaname='public'
+     AND left(tablename,8)<>'situasi_'),
+  0,
+  'non-Situasi tables are not members of supabase_realtime'
+);
+SELECT ok(
+  to_regclass('public.arsip_items') IS NULL,
+  'local-only arsip_items proposal is excluded from production baseline'
 );
 
 SELECT * FROM finish();

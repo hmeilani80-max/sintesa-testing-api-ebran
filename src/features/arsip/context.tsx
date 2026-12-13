@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { ITEMS, type ArsipItem } from "./data";
+import type { ArsipItem } from "./data";
 
 type Value = { items: ArsipItem[]; addItem: (item: ArsipItem) => void };
 
@@ -8,7 +8,9 @@ const g = globalThis as unknown as { __sintesaArsipCtx?: React.Context<Value | u
 const Ctx = g.__sintesaArsipCtx ?? (g.__sintesaArsipCtx = createContext<Value | undefined>(undefined));
 
 export function ArsipProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<ArsipItem[]>(ITEMS);
+  // Do not display the static demo archive as if it were persisted operational records.
+  // A database-backed archive repository is required before real records are exposed here.
+  const [items, setItems] = useState<ArsipItem[]>([]);
   const value = useMemo<Value>(() => ({
     items,
     addItem: (item) => setItems((cur) => [item, ...cur]),

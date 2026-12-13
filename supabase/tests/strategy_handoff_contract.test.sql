@@ -1,7 +1,7 @@
 -- HOF-01..HOF-06 contract and database regression tests.
 -- Runs only against the disposable Supabase database created by GitHub Actions.
 BEGIN;
-SELECT plan(28);
+SELECT plan(29);
 
 SELECT ok(to_regprocedure('public.persist_strategi_strategy(jsonb)') IS NOT NULL, 'HOF-01 versioned strategy RPC exists');
 SELECT ok(to_regprocedure('public.persist_strategi_handoff(text,jsonb,jsonb)') IS NOT NULL, 'HOF-01 handoff RPC exists');

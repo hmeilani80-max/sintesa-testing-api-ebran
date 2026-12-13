@@ -277,7 +277,7 @@ function StrategyDetail() {
                 </div>
               ))}
             </div>
-            <div className="mt-4 flex justify-end"><Button onClick={() => { sendToAction(strategy.slug); navigate({ to: "/aksi/produksi" }); }}>Lanjutkan ke Aksi<ArrowRight /></Button></div>
+            <div className="mt-4 flex justify-end"><Button onClick={async () => { try { await sendToAction(strategy.slug); navigate({ to: "/aksi/produksi" }); } catch (cause) { toast.error(cause instanceof Error ? cause.message : "Gagal meneruskan Strategi"); } }}>Lanjutkan ke Aksi<ArrowRight /></Button></div>
           </Panel>
 
           <BahanTanggapanPanel
@@ -285,7 +285,7 @@ function StrategyDetail() {
             onChange={setBahan}
             onRegenerate={() => { setBahan(buildBahanTanggapan(bahanInput)); toast.success("Paket Bahan Tanggapan dibuat ulang (simulasi)"); }}
             onLihatSumber={() => setTab("kajian")}
-            onTeruskan={() => { sendToAction(strategy.slug); navigate({ to: "/aksi/produksi" }); }}
+            onTeruskan={async () => { try { await sendToAction(strategy.slug); navigate({ to: "/aksi/produksi" }); } catch (cause) { toast.error(cause instanceof Error ? cause.message : "Gagal meneruskan Strategi"); } }}
             onSimpanArsip={() => toast.success("Tersimpan ke Arsip (simulasi)")}
           />
         </TabsContent>

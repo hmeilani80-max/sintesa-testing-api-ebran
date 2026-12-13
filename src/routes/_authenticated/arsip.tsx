@@ -147,8 +147,8 @@ function Arsip() {
       {open && <DetailDialog item={open} items={items} onOpen={setOpen} onClose={() => setOpen(null)} />}
       <ChoiceDialog open={choice} onClose={() => setChoice(false)}
         onPick={(c) => { setChoice(false); if (c === "field") setFieldReport(true); else setUpload(c === "dataset" ? "Dataset" : "Dokumen"); }} />
-      <UploadDialog open={!!upload} initialJenis={upload ?? "Dokumen"} onClose={() => setUpload(null)} onSave={(it) => { addItem(it); setUpload(null); toast.success("Tersimpan di Arsip"); }} />
-      <FieldReportDialog open={fieldReport} onClose={() => setFieldReport(false)} onSave={(it) => { addItem(it); setFieldReport(false); toast.success("Laporan lapangan tersimpan di Arsip"); }} />
+      <UploadDialog open={!!upload} initialJenis={upload ?? "Dokumen"} onClose={() => setUpload(null)} onSave={async (it) => { try { await addItem(it); setUpload(null); toast.success("Tersimpan permanen di Arsip"); } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal menyimpan Arsip"); } }} />
+      <FieldReportDialog open={fieldReport} onClose={() => setFieldReport(false)} onSave={async (it) => { try { await addItem(it); setFieldReport(false); toast.success("Laporan lapangan tersimpan permanen di Arsip"); } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal menyimpan laporan lapangan"); } }} />
     </PageShell>
   );
 }

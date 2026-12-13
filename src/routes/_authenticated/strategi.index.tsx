@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, Database, PenLine, Plus } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 
 import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/strategi/")({
 });
 
 function StrategiList() {
-  const { strategies } = useStrategies();
+  const { strategies, loading, error } = useStrategies();
   const [open, setOpen] = useState(false);
   return (
     <PageShell eyebrow="Decide" title="Strategi" description="Strategi yang sedang disusun, siap dilaksanakan, atau sudah diteruskan menjadi aksi." actions={<Button onClick={() => setOpen(true)}><Plus />Buat Strategi</Button>}>
@@ -37,6 +38,9 @@ function StrategiList() {
         <Table>
           <TableHeader><TableRow><TableHead>Strategi</TableHead><TableHead>Sumber</TableHead><TableHead>Situasi</TableHead><TableHead>Status</TableHead><TableHead>Terakhir Diperbarui</TableHead></TableRow></TableHeader>
           <TableBody>
+            {loading && <TableRow><TableCell colSpan={5} className="py-8 text-center text-muted-foreground">Memuat Strategi dari database…</TableCell></TableRow>}
+            {!loading && error && <TableRow><TableCell colSpan={5} className="py-8 text-center text-destructive">{error}</TableCell></TableRow>}
+            {!loading && !error && strategies.length === 0 && <TableRow><TableCell colSpan={5} className="py-8 text-center text-muted-foreground">Belum ada strategi tersimpan.</TableCell></TableRow>}
             {strategies.map((s) => (
               <TableRow key={s.slug}>
                 <TableCell className="font-medium"><Link to="/strategi/$slug" params={{ slug: s.slug }} className="hover:text-primary">{s.title}</Link></TableCell>
@@ -86,7 +90,7 @@ function CreateStrategyDialog({ open, onOpenChange }: { open: boolean; onOpenCha
         {step === "situation" && (
           <div className="space-y-2">
             {list.map((s) => (
-              <button key={s.slug} type="button" className="flex w-full items-center justify-between gap-3 rounded-md border border-border p-3 text-left hover:border-primary" onClick={() => go(addStrategy({ title: `Respons Informasi ${s.name}`, source: "Situasi", situationSlug: s.slug, situationName: s.name, objective: `Meningkatkan ketersediaan informasi terverifikasi terkait ${s.name}.`, platforms: s.platforms.filter((p) => (PLATFORMS as readonly string[]).includes(p)), region: s.regionScope }))}>
+              <button key={s.slug} type="button" className="flex w-full items-center justify-between gap-3 rounded-md border border-border p-3 text-left hover:border-primary" onClick={async () => { try { go(await addStrategy({ title: `Respons Informasi ${s.name}`, source: "Situasi", situationSlug: s.slug, situationName: s.name, objective: `Meningkatkan ketersediaan informasi terverifikasi terkait ${s.name}.`, platforms: s.platforms.filter((p) => (PLATFORMS as readonly string[]).includes(p)), region: s.regionScope })); } catch (cause) { toast.error(cause instanceof Error ? cause.message : "Gagal menyimpan Strategi"); } }}>
                 <span><span className="block text-sm font-medium">{s.name}</span><span className="text-xs text-muted-foreground">{s.source}</span></span>
                 {s.risk ? <RiskLabel value={s.risk} /> : <span className="rounded-sm bg-secondary px-2 py-1 text-[10px] font-semibold">{s.status}</span>}
               </button>
@@ -95,7 +99,7 @@ function CreateStrategyDialog({ open, onOpenChange }: { open: boolean; onOpenCha
           </div>
         )}
         {step === "manual" && (
-          <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!form.title.trim() || !form.context.trim()) return; go(addStrategy({ title: form.title.trim(), source: "Input Manual", context: form.context, objective: form.objective || "Tujuan komunikasi belum ditentukan.", audience: form.audience, region: form.region || undefined, platforms: platforms.length ? platforms : ["News"] })); }}>
+          <form className="space-y-3" onSubmit={async (e) => { e.preventDefault(); if (!form.title.trim() || !form.context.trim()) return; try { go(await addStrategy({ title: form.title.trim(), source: "Input Manual", context: form.context, objective: form.objective || "Tujuan komunikasi belum ditentukan.", audience: form.audience, region: form.region || undefined, platforms: platforms.length ? platforms : ["News"] })); } catch (cause) { toast.error(cause instanceof Error ? cause.message : "Gagal menyimpan Strategi"); } }}>
             <Field label="Judul Strategi"><Input required value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Field>
             <Field label="Konteks / Permasalahan"><Textarea required value={form.context} onChange={(e) => setForm({ ...form, context: e.target.value })} /></Field>
             <Field label="Tujuan Komunikasi"><Input value={form.objective} onChange={(e) => setForm({ ...form, objective: e.target.value })} /></Field>

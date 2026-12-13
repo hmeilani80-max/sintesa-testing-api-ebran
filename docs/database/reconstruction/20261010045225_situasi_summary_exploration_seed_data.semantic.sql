@@ -1,0 +1,20 @@
+-- SEMANTIC RECONSTRUCTION — NOT CLAIMED AS ORIGINAL HISTORICAL SQL
+-- Remote ledger version: 20261010045225
+-- Ledger name: situasi_summary_exploration_seed_data
+--
+-- Decision: intentionally seed NO rows.
+-- Evidence inspected on 2026-12-14: all 11 relevant Situasi tables are empty:
+-- situasi_system_findings, situasi_ews, situasi_risk_profiles,
+-- situasi_trend_points, situasi_actors, situasi_narratives,
+-- situasi_region_metrics, situasi_sentiment_metrics, situasi_clusters,
+-- situasi_observations, situasi_comments.
+--
+-- The historical Drizzle 0004 file contains illustrative/demo risk-profile
+-- and EWS rows. That file is not proven to be the exact source of this remote
+-- ledger entry. Those inserts must NOT be replayed into an operational system.
+--
+-- This file is an auditable semantic decision record only. It is deliberately
+-- stored outside supabase/migrations/ and must not be applied by Supabase CLI.
+-- A future canonical migration may account for this version as an explicitly
+-- documented no-seed exception, but only after the clean-install chain and
+-- ledger strategy have been reviewed.

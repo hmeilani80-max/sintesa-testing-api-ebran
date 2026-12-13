@@ -71,10 +71,6 @@ export function PromptManagerDialog({
         else {
           const loaded = (data ?? []) as PromptRow[];
           setRows(loaded);
-          const first = loaded.find((row) => row.output_type === selected);
-          if (first) setDraft(first.prompt_text);
-          else
-            setStatus("Prompt belum tersedia untuk tipe ini. Simpan prompt baru untuk membuatnya.");
         }
         setLoading(false);
       });
@@ -84,8 +80,13 @@ export function PromptManagerDialog({
   }, [open]);
 
   useEffect(() => {
-    if (current) setDraft(current.prompt_text);
-    else if (open && rows.length) setDraft("");
+    if (current) {
+      setDraft(current.prompt_text);
+      setStatus("");
+    } else if (open && rows.length) {
+      setDraft("");
+      setStatus("Prompt belum tersedia untuk tipe ini. Simpan prompt baru untuk membuatnya.");
+    }
   }, [selected, current, open, rows.length]);
 
   const save = async () => {

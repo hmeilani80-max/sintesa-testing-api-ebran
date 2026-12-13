@@ -114,7 +114,7 @@ SELECT is(
 
 SELECT is(
   (SELECT count(*)::integer FROM pg_indexes i
-   WHERE i.schemaname = 'public' AND i.left(tablename, 8) = 'situasi_'
+   WHERE i.schemaname = 'public' AND left(i.tablename, 8) = 'situasi_'
      AND NOT EXISTS (
        SELECT 1 FROM pg_constraint c
        WHERE c.conindid = to_regclass('public.' || quote_ident(i.indexname))
@@ -153,7 +153,7 @@ SELECT is(
 
 SELECT is(
   (SELECT count(*)::integer FROM pg_policies
-   WHERE schemaname = 'public' AND tablename LIKE 'situasi\\_%'
+   WHERE schemaname = 'public' AND left(tablename, 8) = 'situasi_'
      AND roles::text LIKE '%anon%'),
   0,
   'Situasi RLS policies do not grant row access to anon'

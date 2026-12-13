@@ -1,7 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
+import { localOnlySupabase } from "@/integrations/supabase/local-only";
 import type { Strategy, StrategyTask } from "./data";
-
-const db = supabase as any;
 
 type StrategyRow = {
   slug: string;
@@ -63,7 +62,7 @@ export async function loadStrategies(): Promise<Strategy[]> {
 
 export async function saveStrategy(strategy: Strategy): Promise<void> {
   const user = await requireUser();
-  const { error } = await db.from("strategi_strategies").upsert(
+  const { error } = await supabase.from("strategi_strategies").upsert(
     {
       slug: strategy.slug,
       title: strategy.title,

@@ -1,15 +1,16 @@
-import { supabase } from "@/integrations/supabase/client";
+import { localOnlySupabase } from "@/integrations/supabase/local-only";
 import type { ArsipItem } from "./data";
 
-const db = supabase as any;
-
-/** Reads only persisted archive snapshots. No frontend fixture is used as a fallback. */
+/**
+ * Local-only adapter: `arsip_items` is absent from the production catalog.
+ * Keep this persistence path disabled in production until separately approved.
+ * Reads only persisted archive snapshots. No frontend fixture is used as a fallback. */
 export async function loadArsipItems(): Promise<ArsipItem[]> {
   const { data: auth, error: authError } = await supabase.auth.getUser();
   if (authError) throw authError;
   if (!auth.user) return [];
 
-  const { data, error } = await db
+  const { data, error } = await localOnlySupabase
     .from("arsip_items")
     .select("snapshot")
     .order("created_at", { ascending: false });
@@ -26,7 +27,7 @@ export async function saveArsipItem(item: ArsipItem): Promise<void> {
   if (authError) throw authError;
   if (!auth.user) throw new Error("Sesi login diperlukan untuk menyimpan Arsip.");
 
-  const { error } = await db.from("arsip_items").upsert(
+  const { error } = await localOnlySupabase.from("arsip_items").upsert(
     {
       id: item.id,
       title: item.title,

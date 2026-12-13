@@ -13,8 +13,6 @@ import { supabase } from "@/integrations/supabase/client";
 
 import { type SituationEntry } from "./data";
 
-const db = supabase as any;
-
 type NewTopic = Pick<SituationEntry, "name" | "description" | "keywords" | "platforms">;
 
 type SituationContextValue = {
@@ -56,7 +54,7 @@ function getTodayIndonesia(): string {
  * Tabel ini menjadi sumber utama pembacaan Topik Pantauan.
  */
 async function syncTopicToDatabase(topic: SituationEntry): Promise<boolean> {
-  const { error } = await db.from("situasi_topics").upsert(
+  const { error } = await supabase.from("situasi_topics").upsert(
     {
       slug: topic.slug,
       name: topic.name,
@@ -92,7 +90,7 @@ async function syncTopicToDatabase(topic: SituationEntry): Promise<boolean> {
  * Sinkronkan status pantauan temuan sistem ke Supabase.
  */
 async function syncMonitoringToDatabase(slug: string): Promise<boolean> {
-  const { error } = await db.from("situasi_topic_monitoring").upsert(
+  const { error } = await supabase.from("situasi_topic_monitoring").upsert(
     {
       finding_slug: slug,
       monitored_at: new Date().toISOString(),
@@ -200,7 +198,7 @@ export function SituationProvider({ children }: { children: ReactNode }) {
       .subscribe();
     return () => {
       cancelled = true;
-      void db.removeChannel(channel);
+      void supabase.removeChannel(channel);
     };
   }, []);
 
@@ -218,7 +216,7 @@ export function SituationProvider({ children }: { children: ReactNode }) {
             "slug,name,status,description,platforms,region_scope,keywords,created_at,metadata",
           )
           .order("created_at", { ascending: false }),
-        db.from("situasi_topic_monitoring").select("finding_slug"),
+        supabase.from("situasi_topic_monitoring").select("finding_slug"),
       ]);
 
       if (cancelled) return;
@@ -346,7 +344,7 @@ export function SituationProvider({ children }: { children: ReactNode }) {
 
     return () => {
       cancelled = true;
-      void db.removeChannel(channel);
+      void supabase.removeChannel(channel);
     };
   }, []);
 

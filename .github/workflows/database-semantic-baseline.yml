@@ -64,6 +64,14 @@ jobs:
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/migrations/20261215000100_versioned_strategi_action_handoffs.sql"
 
+      - name: Apply Arsip persistence upgrade to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \\
+            --set ON_ERROR_STOP=1 \\
+            --file "$GITHUB_WORKSPACE/supabase/migrations/20261216000000_arsip_items_persistence_upgrade.sql"
+
       - name: Run pgTAP catalog contract
         working-directory: /tmp/sintesa-semantic-baseline
         run: supabase test db

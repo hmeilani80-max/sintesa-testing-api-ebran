@@ -1,0 +1,66 @@
+name: Full ESLint audit
+
+on:
+  push:
+    branches:
+      - "fix/**"
+
+permissions:
+  contents: read
+
+jobs:
+  full-eslint:
+    name: Full repository ESLint inventory (read-only)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Collect complete ESLint report
+        shell: bash
+        run: |
+          set +e
+          bunx eslint . --format json > /tmp/eslint-report.json
+          eslint_exit=$?
+          set -e
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const report = JSON.parse(fs.readFileSync("/tmp/eslint-report.json", "utf8"));
+          const totals = report.reduce((acc, file) => {
+            acc.errors += file.errorCount;
+            acc.warnings += file.warningCount;
+            acc.fixableErrors += file.fixableErrorCount;
+            acc.fixableWarnings += file.fixableWarningCount;
+            return acc;
+          }, { errors: 0, warnings: 0, fixableErrors: 0, fixableWarnings: 0 });
+          const rules = new Map();
+          for (const file of report) for (const message of file.messages) {
+            const key = message.ruleId ?? "(fatal/parser)";
+            const current = rules.get(key) ?? { errors: 0, warnings: 0 };
+            current[message.severity === 2 ? "errors" : "warnings"]++;
+            rules.set(key, current);
+          }
+          const topRules = [...rules.entries()]
+            .sort((a, b) => (b[1].errors + b[1].warnings) - (a[1].errors + a[1].warnings))
+            .slice(0, 25);
+          const topFiles = [...report]
+            .sort((a, b) => (b.errorCount + b.warningCount) - (a.errorCount + a.warningCount))
+            .slice(0, 20)
+            .map(({ filePath, errorCount, warningCount, fixableErrorCount }) => ({
+              file: filePath.replace(process.cwd() + "/", ""),
+              errors: errorCount,
+              warnings: warningCount,
+              fixableErrors: fixableErrorCount
+            }));
+          console.log("ESLint totals:", JSON.stringify(totals));
+          console.log("Files with diagnostics:", report.filter(x => x.errorCount + x.warningCount > 0).length);
+          console.log("Top rules:", JSON.stringify(topRules));
+          console.log("Top files:", JSON.stringify(topFiles));
+          NODE
+          # This audit reports the existing debt without masking the separate CI test/build gates.
+          exit 0

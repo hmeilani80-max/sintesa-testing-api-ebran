@@ -19,6 +19,7 @@ import { useStrategies } from "@/features/strategi/context";
 import type { Strategy } from "@/features/strategi/data";
 import { cn } from "@/lib/utils";
 import { PromptManagerDialog } from "@/features/aksi/PromptManagerDialog";
+import { buildBriefFromStrategyTasks, mapStrategyTasksToOutputs } from "@/features/aksi/strategy-task-mapping";
 
 export const Route = createFileRoute("/_authenticated/aksi/produksi/")({
   head: aksiHead("Produksi", "Kelola pembuatan konten berbasis strategi dan brief, dari generation hingga siap diajukan untuk persetujuan."),
@@ -60,16 +61,32 @@ function Produksi() {
   const [verification, setVerification] = useState<{ ok: boolean; status: string; message: string } | null>(null);
   const [verifying, setVerifying] = useState(false);
 
-  const start = (s?: Strategy) => {
+  const start = (s?: Strategy, handoff?: (typeof handoffs)[number]) => {
     setOpen(true); setTypes([]);
-    if (s) { setOrigin({ source: "Strategi", strategySlug: s.slug, strategyTitle: s.title, situationSlug: s.situationSlug, situationName: s.situationName }); setBrief(briefFromStrategy(s)); setStep(2); }
-    else { setOrigin({ source: "Manual" }); setBrief(EMPTY_BRIEF); setStep(1); }
+    if (s) {
+      const mapped = handoff ? mapStrategyTasksToOutputs(handoff.tasks) : null;
+      setOrigin({
+        source: "Strategi", strategySlug: s.slug, strategyTitle: s.title,
+        situationSlug: s.situationSlug, situationName: s.situationName,
+        strategyVersion: handoff?.strategyVersion, handoffId: handoff?.handoffId,
+        sourceTaskIds: mapped?.groups.flatMap((group) => group.taskIds),
+        sourceTaskTitles: mapped?.groups.flatMap((group) => group.taskTitles),
+      });
+      const baseBrief = briefFromStrategy(s);
+      setBrief(handoff ? buildBriefFromStrategyTasks(baseBrief, handoff.tasks) : baseBrief);
+      if (mapped) setTypes(mapped.groups.map((group) => group.outputType));
+      setStep(2);
+    } else { setOrigin({ source: "Manual" }); setBrief(EMPTY_BRIEF); setStep(1); }
   };
   const pickStrategy = (slug: string) => { const s = strategies.find((x) => x.slug === slug); if (s) start(s); };
+  const pickHandoff = (handoff: (typeof handoffs)[number]) => {
+    const strategy = strategies.find((item) => item.slug === handoff.strategySlug);
+    if (strategy) start(strategy, handoff);
+  };
   const generate = () => { createProductions(brief, types, origin); setOpen(false); };
 
   const rows = productions.filter((p) => (family === "Semua Tipe" || p.family === family) && (source === "Semua Sumber" || p.source === source) && (status === "Semua Status" || p.status === status || approvalLabel(p.approval) === status));
-  const pending = handoffs.filter((h) => !productions.some((p) => p.strategySlug === h.strategySlug));
+  const pending = handoffs.filter((handoff) => !productions.some((item) => item.handoffId === handoff.handoffId));
 
   return (
     <PageShell eyebrow="Aksi" title="Produksi" description="Kelola pembuatan konten berbasis strategi dan brief, dari generation hingga siap diajukan untuk persetujuan." actions={<Button onClick={() => start()}><Plus />Buat Produksi</Button>}>
@@ -81,12 +98,20 @@ function Produksi() {
         <Stat value={productions.filter((p) => p.approval === "Disetujui").length} label="Approved, siap distribusi" />
       </div>
 
-      {pending.map((h) => (
-        <section key={h.strategySlug} className="mb-4 flex flex-col gap-3 rounded-lg border border-primary/40 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div><p className="text-[11px] font-semibold uppercase text-primary">Brief baru dari Strategi</p><h2 className="mt-1 text-sm font-semibold">{h.title}</h2><p className="mt-1 text-xs text-muted-foreground">Brief terisi otomatis — cukup pilih output lalu Generate.</p></div>
-          <Button onClick={() => pickStrategy(h.strategySlug)}><Sparkles />Mulai Produksi</Button>
-        </section>
-      ))}
+      {pending.map((h) => {
+        const mapped = mapStrategyTasksToOutputs(h.tasks);
+        return (
+          <section key={h.handoffId} className="mb-4 flex flex-col gap-3 rounded-lg border border-primary/40 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-[11px] font-semibold uppercase text-primary">Handoff Strategi · v{h.strategyVersion}</p>
+              <h2 className="mt-1 text-sm font-semibold">{h.title}</h2>
+              <p className="mt-1 text-xs text-muted-foreground">{mapped.groups.map((group) => group.outputType).join(", ") || "Tidak ada output yang dapat dipetakan"}.</p>
+              {mapped.unsupported.length > 0 && <p className="mt-1 text-xs text-amber-600">Belum didukung: {mapped.unsupported.map((task) => task.title).join(", ")}</p>}
+            </div>
+            <Button onClick={() => pickHandoff(h)} disabled={!strategies.some((item) => item.slug === h.strategySlug) || mapped.groups.length === 0}><Sparkles />Tinjau Produksi</Button>
+          </section>
+        );
+      })}
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex flex-wrap gap-1">{FAMILIES.map((f) => <Button key={f} size="sm" variant={family === f ? "secondary" : "ghost"} className={cn(family === f && "border border-border")} onClick={() => setFamily(f)}>{f}</Button>)}</div>

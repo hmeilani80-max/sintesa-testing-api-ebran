@@ -1,6 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Strategy, StrategyTask } from "./data";
 
+// Strategy tables/RPCs are not yet represented in the generated Supabase Database type.
+// Keep the narrow repository boundary untyped until the generated schema is reconciled.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
 type StrategyRow = {

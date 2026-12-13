@@ -1,0 +1,64 @@
+name: Supabase semantic baseline from empty database
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "docs/database/reconstruction/sintesa_39_table_clean_install_baseline.semantic.sql"
+      - "supabase/tests/**"
+      - ".github/workflows/database-semantic-baseline.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  semantic-baseline:
+    name: Apply catalog baseline to fresh local Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+
+      - name: Prepare isolated empty Supabase project
+        shell: bash
+        run: |
+          mkdir -p /tmp/sintesa-semantic-baseline/supabase/migrations
+          mkdir -p /tmp/sintesa-semantic-baseline/supabase/tests
+          cat > /tmp/sintesa-semantic-baseline/supabase/config.toml <<'EOF'
+          project_id = "sintesa-semantic-baseline"
+          EOF
+          cp supabase/tests/clean_install_contract.test.sql \
+            /tmp/sintesa-semantic-baseline/supabase/tests/
+
+      - name: Start fresh disposable Supabase stack (no app migrations)
+        working-directory: /tmp/sintesa-semantic-baseline
+        run: supabase start
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Apply catalog-derived baseline to empty database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file "$GITHUB_WORKSPACE/docs/database/reconstruction/sintesa_39_table_clean_install_baseline.semantic.sql"
+
+      - name: Run pgTAP catalog contract
+        working-directory: /tmp/sintesa-semantic-baseline
+        run: supabase test db
+
+      - name: Stop disposable Supabase stack
+        if: always()
+        working-directory: /tmp/sintesa-semantic-baseline
+        run: supabase stop --no-backup

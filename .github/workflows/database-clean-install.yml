@@ -1,0 +1,57 @@
+name: Supabase clean-install database tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - "drizzle/migrations/**"
+      - "docs/database/**"
+      - ".github/workflows/database-clean-install.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  clean-install:
+    name: Disposable Supabase clean install
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check canonical baseline gate
+        id: baseline
+        shell: bash
+        run: |
+          if [[ -f supabase/.clean-install-baseline-ready ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "Canonical clean-install readiness marker found."
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Database integration tests are intentionally skipped: the complete canonical baseline has not yet been approved and added."
+          fi
+
+      - name: Set up Supabase CLI
+        if: steps.baseline.outputs.ready == 'true'
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+
+      - name: Start disposable local Supabase stack
+        if: steps.baseline.outputs.ready == 'true'
+        run: supabase start
+
+      - name: Rebuild database from zero without seed data
+        if: steps.baseline.outputs.ready == 'true'
+        run: supabase db reset --local --no-seed
+
+      - name: Run database contract assertions
+        if: steps.baseline.outputs.ready == 'true'
+        run: supabase test db
+
+      - name: Stop disposable Supabase stack
+        if: always() && steps.baseline.outputs.ready == 'true'
+        run: supabase stop --no-backup

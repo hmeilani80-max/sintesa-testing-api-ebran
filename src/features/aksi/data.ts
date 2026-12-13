@@ -31,6 +31,7 @@ export type HistoryEntry = { version: number; label: "Generated" | "Regenerated"
 export type ProductionItem = {
   id: string; title: string; type: OutputType; family: OutputFamily; dest: Destination[];
   source: "Strategi" | "Manual"; strategySlug?: string | undefined; strategyTitle?: string | undefined; situationSlug?: string | undefined; situationName?: string | undefined;
+  strategyVersion?: number | undefined; handoffId?: string | undefined; sourceTaskIds?: string[] | undefined; sourceTaskTitles?: string[] | undefined;
   brief: ProductionBrief; status: ProductionStatus; approval: ApprovalStatus | null; version: number; variant: number;
   content: ProductionContent; history: HistoryEntry[]; reviewNote?: string | undefined; updated: string;
   approvals: ApprovalRecord[]; submittedBy?: string | undefined; submittedAt?: string | undefined; submittedDay?: SubmittedDay | undefined;
@@ -193,7 +194,7 @@ export const DEMO_BRIEF: ProductionBrief = {
 };
 
 /** Bulk creation: one Produksi item per selected output type, all inheriting the same brief and source. */
-export function buildItems(brief: ProductionBrief, types: OutputType[], origin: Pick<ProductionItem, "source" | "strategySlug" | "strategyTitle" | "situationSlug" | "situationName">, firstNumber: number): ProductionItem[] {
+export function buildItems(brief: ProductionBrief, types: OutputType[], origin: Pick<ProductionItem, "source" | "strategySlug" | "strategyTitle" | "situationSlug" | "situationName" | "strategyVersion" | "handoffId" | "sourceTaskIds" | "sourceTaskTitles">, firstNumber: number): ProductionItem[] {
   return types.map((type, i) => {
     const m = outputMeta(type);
     return { id: `PRD-${String(firstNumber + i).padStart(3, "0")}`, title: `${m.prefix} ${brief.theme.replace(/^Respons /, "")}`, type, family: m.family, dest: [m.dest], ...origin, brief, status: "Draft", approval: null, version: 0, variant: 0, content: emptyContent(type), history: [], approvals: [], updated: "Baru saja" };

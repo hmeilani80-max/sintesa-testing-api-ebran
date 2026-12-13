@@ -1,9 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { getActionPlan, getChannelApproach, slugify, type Strategy, type StrategyTask } from "./data";
-import { loadStrategies, loadStrategyHandoffs, saveStrategy, saveStrategyHandoff } from "./repository";
+import { loadStrategies, loadStrategyHandoffs, saveStrategy, saveStrategyHandoff, type StrategyHandoff } from "./repository";
 
-type Handoff = { strategySlug: string; title: string; situationName?: string | undefined; tasks: StrategyTask[] };
+type Handoff = StrategyHandoff;
 
 type Value = {
   strategies: Strategy[];
@@ -77,9 +77,19 @@ export function StrategyProvider({ children }: { children: ReactNode }) {
     if (!strategy) throw new Error("Strategi tidak ditemukan.");
     const tasks = getActionPlan(strategy.approach ? approachPlatforms(strategy.approach, strategy.platforms) : strategy.platforms);
     try {
-      await saveStrategyHandoff(strategy, tasks);
+      const persisted = await saveStrategyHandoff(strategy, tasks);
+      const handoff: Handoff = {
+        handoffId: persisted.handoffId,
+        strategySlug: slug,
+        strategyVersion: persisted.strategyVersion,
+        title: strategy.title,
+        situationName: strategy.situationName,
+        tasks,
+        createdAt: new Date().toISOString(),
+        status: "Diteruskan",
+      };
       setStrategies((items) => items.map((item) => item.slug === slug ? { ...item, status: "Diteruskan ke Aksi", updated: "Baru saja" } : item));
-      setHandoffs((items) => [{ strategySlug: slug, title: strategy.title, situationName: strategy.situationName, tasks }, ...items.filter((item) => item.strategySlug !== slug)]);
+      setHandoffs((items) => [handoff, ...items.filter((item) => item.strategySlug !== slug)]);
       setError(null);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Gagal meneruskan Strategi ke Aksi.");

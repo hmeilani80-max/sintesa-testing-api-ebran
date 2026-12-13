@@ -36,6 +36,8 @@ jobs:
           EOF
           cp supabase/tests/clean_install_contract.test.sql \
             /tmp/sintesa-semantic-baseline/supabase/tests/
+          cp supabase/tests/strategy_handoff_contract.test.sql \
+            /tmp/sintesa-semantic-baseline/supabase/tests/
 
       - name: Start fresh disposable Supabase stack (no app migrations)
         working-directory: /tmp/sintesa-semantic-baseline
@@ -53,6 +55,14 @@ jobs:
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/docs/database/reconstruction/sintesa_39_table_clean_install_baseline.semantic.sql"
+
+      - name: Apply Strategi to Aksi handoff migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file "$GITHUB_WORKSPACE/supabase/migrations/20261215000100_versioned_strategi_action_handoffs.sql"
 
       - name: Run pgTAP catalog contract
         working-directory: /tmp/sintesa-semantic-baseline

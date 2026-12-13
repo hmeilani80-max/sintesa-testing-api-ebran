@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
 import { field, useCloudState } from "@/hooks/use-cloud-state";
-import { getActionPlan, getChannelApproach, initialStrategies, slugify, type Strategy, type StrategyTask } from "./data";
+import { getActionPlan, getChannelApproach, slugify, type Strategy, type StrategyTask } from "./data";
 
 type Handoff = { strategySlug: string; title: string; situationName?: string | undefined; tasks: StrategyTask[] };
 
@@ -18,7 +18,9 @@ const g = globalThis as unknown as { __spektraStrategyCtx?: React.Context<Value 
 const Ctx = g.__spektraStrategyCtx ?? (g.__spektraStrategyCtx = createContext<Value | undefined>(undefined));
 
 export function StrategyProvider({ children }: { children: ReactNode }) {
-  const [cloud, setCloud] = useCloudState("strategi", { strategies: initialStrategies, handoffs: [] as Handoff[] });
+  // The database is authoritative. An empty app_state row must render an empty workspace,
+  // never pre-populate operational strategy records from a frontend fixture.
+  const [cloud, setCloud] = useCloudState("strategi", { strategies: [] as Strategy[], handoffs: [] as Handoff[] });
   const { strategies, handoffs } = cloud;
   const setStrategies = field(setCloud, "strategies");
   const setHandoffs = field(setCloud, "handoffs");
@@ -36,8 +38,7 @@ export function StrategyProvider({ children }: { children: ReactNode }) {
       const s = strategies.find((item) => item.slug === slug);
       if (!s) return;
       setStrategies((cur) => cur.map((item) => (item.slug === slug ? { ...item, status: "Diteruskan ke Aksi", updated: "Baru saja" } : item)));
-      const platforms = s.situationSlug === "demonstrasi-nasional" ? ["X", "TikTok", "News"] : s.platforms;
-      const tasks = getActionPlan(s.approach ? approachPlatforms(s.approach, platforms) : platforms);
+      const tasks = getActionPlan(s.approach ? approachPlatforms(s.approach, s.platforms) : s.platforms);
       setHandoffs((cur) => [{ strategySlug: slug, title: s.title, situationName: s.situationName, tasks }, ...cur.filter((h) => h.strategySlug !== slug)]);
     },
   }), [strategies, handoffs]);

@@ -503,3 +503,5 @@ Audit ini berbasis source GitHub dan query katalog read-only produksi. Tidak mel
 - Handler inti Produksi, Persetujuan, News, Sosial, Strategi, Situasi, Arsip, Dampak, Kalender, Administrasi Akun, dan Login sudah diperiksa pada source.
 - Tetap **belum diuji runtime/E2E**: perilaku filter periode Beranda, sebagian filter/drilldown Situasi, validasi URL kanal terhadap sumber publik, seluruh reload setelah mutasi, dan akses lintas dua akun pengguna.
 - Tidak ada klaim bahwa tombol yang berhasil mengubah state lokal berarti aksi tersebut telah berhasil di backend atau layanan eksternal.
+
+- Kedua workflow GitHub Actions tercatat **active** di repository (workflow ID Apify 432066769 dan RSS 432049407). Namun log Edge Function dalam 24 jam hanya menunjukkan satu invocation per fungsi; ini belum cocok dengan cron 3 jam dan 15 menit. Riwayat workflow run spesifik belum berhasil direkonsiliasi dari API yang tersedia pada audit ini.

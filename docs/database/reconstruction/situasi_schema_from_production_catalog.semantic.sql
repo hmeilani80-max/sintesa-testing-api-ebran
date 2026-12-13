@@ -503,7 +503,7 @@ begin
     new.risk_score := null;
   end if;
   return new;
-end $function$
+end $function$;
 
 CREATE OR REPLACE FUNCTION public.handle_situasi_observation_ews()
  RETURNS trigger
@@ -526,7 +526,7 @@ begin
     return new;
   end if;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.ingest_situasi_apify_observation(p_topic_slug text, p_platform text, p_actor text, p_content text, p_narrative text, p_observed_at timestamp with time zone, p_source_url text, p_region text DEFAULT NULL::text, p_metadata jsonb DEFAULT '{}'::jsonb)
  RETURNS boolean
@@ -561,7 +561,7 @@ begin
   get diagnostics v_inserted = row_count;
   return v_inserted = 1;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.ingest_situasi_rss_observation(p_topic_slug text, p_actor text, p_content text, p_narrative text, p_observed_at timestamp with time zone, p_source_url text, p_metadata jsonb DEFAULT '{}'::jsonb)
  RETURNS boolean
@@ -587,7 +587,7 @@ begin
   get diagnostics v_inserted = row_count;
   return v_inserted = 1;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.refresh_situasi_ews_for_topic(p_topic_slug text)
  RETURNS void
@@ -715,7 +715,7 @@ begin
            else 'Level risiko berubah dari '||v_previous_level||' menjadi '||v_level end,
       'Baru','Mesin EWS',format('Skor %s/100 dari %s observasi aktual dalam 7 hari.',v_score,v_recent));
   end if;
-end $function$
+end $function$;
 
 revoke all on function public.refresh_situasi_ews_for_topic(text) from public, anon, authenticated;
 revoke all on function public.handle_situasi_observation_ews() from public, anon, authenticated;

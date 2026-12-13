@@ -220,3 +220,57 @@ Metode: pembacaan source GitHub; tidak menjalankan aplikasi, tidak mengubah Supa
 - Tutup seluruh 35 route dengan status aksi dan evidence.
 - Buat diagram dependency antar-menu.
 - Terbitkan matriks AI final hanya setelah gap di atas tertutup atau secara eksplisit dikecualikan.
+
+
+## 8. Temuan action-level tambahan setelah inspeksi handler detail
+
+### Arsip
+- Pencarian dan filter berjalan di sisi client melalui `search(items, query, filters)`.
+- Tombol Download pada item arsip menampilkan toast “Unduhan ... disimulasikan”; bukan bukti file storage/download nyata.
+- Tombol “Gunakan sebagai Referensi Strategi / Sumber Produksi / Laporan” perlu ditelusuri apakah benar meneruskan payload ke modul tujuan atau hanya menampilkan state lokal.
+- `suggestForUpload` dan `analyzeFieldReport` adalah pencocokan keyword/heuristik lokal. Istilah “AI” pada UI/tipe data tidak membuktikan adanya inferensi model.
+
+### Kalender & Tugas
+- Pengguna dapat berpindah Bulan/Minggu/Hari, lompat ke hari ini, mengurutkan tenggat, mencari, dan memfilter tugas.
+- Form tambah tugas meminta judul dan tenggat; PIC, situasi, catatan tersedia sebagai field.
+- Detail tugas mendukung catatan dan aksi status/PIC (perlu dicocokkan penuh terhadap fungsi provider).
+- `TugasProvider` menyimpan manual tasks, PIC, notes, activity, dan statuses di React `useState`; tidak ada repository/database call di provider yang diperiksa. Karena itu data manual ini **belum terbukti persisten lintas reload**. Tugas turunan dari produksi/kampanye/order dapat muncul kembali karena dihitung dari state Aksi.
+
+### Strategi detail
+- Tujuan strategi dapat diedit dan disimpan lewat `updateStrategy`.
+- Tombol “Lanjutkan ke Aksi” memanggil `sendToAction(strategy.slug)`, lalu navigasi ke Produksi.
+- Halaman detail membaca `situasi_observations` untuk bahan/observasi terkait.
+- Dependency utama: Situasi observations → Strategi objective/tasks → strategy handoff RPC → Aksi Produksi.
+
+### Dampak
+- Komponen menyediakan pilihan situasi dan konfigurasi laporan (jenis, format, frekuensi, penerima), serta chart drill-down.
+- Source data `src/features/dampak/data.ts` masih berupa konstanta; belum ditemukan query Supabase/repository untuk metrik pada source yang diperiksa.
+- **Belum terverifikasi:** apakah tombol “Buat Laporan” menghasilkan berkas sungguhan, apakah penjadwalan menyimpan konfigurasi, dan apakah angka dashboard dihitung dari sumber data aktual. Jangan gunakan angka ini sebagai KPI operasional sampai sumbernya dibuktikan.
+
+### Beranda
+- Dashboard menggabungkan hook Situasi, Strategi, dan Aksi.
+- Teks sapaan “Selamat malam, Dimas” terlihat hard-coded pada route.
+- Pilihan periode 24 jam/7 hari/30 hari perlu dibuktikan mempengaruhi query dan agregasi; jangan menganggap filter tersebut fungsional hanya karena tampil.
+
+### Akun Sosial
+- Route menyediakan detail akun, pengaturan grup/label/peran, dan tombol sambungkan ulang.
+- Handler reconnect yang diperiksa memanggil `setAccountConnection(id, "Ready")`; belum ditemukan OAuth handshake, token exchange, refresh token, atau pemeriksaan akun melalui API platform pada handler tersebut.
+- **Klasifikasi sementara:** status koneksi administratif/UI, bukan koneksi akun platform yang terbukti.
+
+## 9. Status kematangan inventaris
+
+| Area | Route tercakup | Action-level statis | Backend trace | Runtime/E2E |
+|---|---:|---|---|---|
+| Autentikasi/shell | 3 | Parsial | Supabase Auth guard terlihat | Belum dijalankan |
+| Beranda | 1 | Parsial | Hook lintas domain | Belum dijalankan |
+| Situasi | 6 | Parsial | Tabel dan Edge Functions sebagian terpetakan | Belum dijalankan |
+| Strategi | 3 | Parsial | Repository + RPC teridentifikasi | Belum dijalankan |
+| Produksi/Persetujuan | 6 | Parsial | Context, server functions, tabel/RPC sebagian terpetakan | Belum dijalankan |
+| Distribusi News | 3 | Parsial | State Aksi; pengiriman eksternal belum terbukti | Belum dijalankan |
+| Distribusi Sosial/Akun | 4 | Parsial | Campaign repository; koneksi eksternal belum terbukti | Belum dijalankan |
+| Kalender & Tugas | 1 | Parsial | State lokal; persistensi manual belum terbukti | Belum dijalankan |
+| Arsip | 1 | Parsial | Repository `arsip_items` | Belum dijalankan |
+| Dampak | 1 | Parsial | Belum ditemukan repository/query | Belum dijalankan |
+| Administrasi | 2 | Parsial | Skeleton POC + state Aksi akun | Belum dijalankan |
+
+**Kesimpulan tahap ini:** jumlah route sudah direkonsiliasi (35/35), dan peta awal alur serta titik backend sudah dicatat. Namun inventaris action-level belum boleh dinyatakan final karena seluruh handler mutasi Aksi, Strategi, Distribusi, Situasi, serta seluruh tabel/RPC/migration dan workflow belum ditelusuri satu per satu. Tidak ada perubahan aplikasi/DB/provider yang dilakukan dalam tahap ini.

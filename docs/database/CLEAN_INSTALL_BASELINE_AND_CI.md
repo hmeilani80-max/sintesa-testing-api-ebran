@@ -35,7 +35,7 @@ The final chain must have one timestamped SQL migration per reconciled remote le
 - Reconstruct the missing initial Situasi table-creation DDL. Current Drizzle `0004` assumes many tables already exist and contains illustrative inserts; it is not a complete baseline.
 - Split all Drizzle files into schema DDL, data backfill, and demo seed. Do not replay demo inserts from Drizzle `0003` or `0004`.
 - Recover exact table definitions, constraints, indexes, grants, RLS policies, functions, triggers, publications and required extensions from Git history plus read-only production catalog evidence.
-- Reconcile the existing 14 Supabase CLI migration files with the 24 remote ledger versions. Preserve the approved semantic exceptions for remote entries `20261010045225` and `20261126182638`; mark them as provenance exceptions, not historical originals.
+- Reconcile the existing 17 Supabase CLI migration files with the 24 remote ledger versions. Preserve the approved semantic exceptions for remote entries `20261010045225` and `20261126182638`; mark them as provenance exceptions, not historical originals.
 - Decide explicitly whether the 3 local-only migrations are deferred product changes or part of the future target schema. Do not silently include them in the clean-install baseline.
 - Compare the assembled local schema against the 39-table production contract and all non-table objects before enabling CI.
 

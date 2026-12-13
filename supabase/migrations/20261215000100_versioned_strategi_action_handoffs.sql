@@ -13,24 +13,12 @@ WHERE idempotency_key IS NULL;
 ALTER TABLE public.strategi_action_handoffs
   ALTER COLUMN idempotency_key SET NOT NULL;
 
-CREATE UNIQUE INDEX IF NOT EXISTS strategi_action_handoffs_idempotency_key_uidx
-  ON public.strategi_action_handoffs (idempotency_key);
-
--- Promote the unique index to a named constraint so ON CONFLICT can reference
--- it without colliding with the RETURNS TABLE output parameter name.
-DO $
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint
-    WHERE conrelid = 'public.strategi_action_handoffs'::regclass
-      AND conname = 'strategi_action_handoffs_idempotency_key_uidx'
-  ) THEN
-    ALTER TABLE public.strategi_action_handoffs
-      ADD CONSTRAINT strategi_action_handoffs_idempotency_key_uidx
-      UNIQUE USING INDEX strategi_action_handoffs_idempotency_key_uidx;
-  END IF;
-END;
-$;
+-- A named UNIQUE constraint is required by ON CONFLICT ON CONSTRAINT.
+-- This migration is applied once by the migration ledger; the clean-install
+-- baseline does not pre-create this HOF-owned constraint.
+ALTER TABLE public.strategi_action_handoffs
+  ADD CONSTRAINT strategi_action_handoffs_idempotency_key_uidx
+  UNIQUE (idempotency_key);
 
 CREATE OR REPLACE FUNCTION public.persist_strategi_strategy(p_strategy jsonb)
 RETURNS TABLE(strategy_id uuid, version_number integer, updated_at timestamptz)

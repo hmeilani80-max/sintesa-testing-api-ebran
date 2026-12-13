@@ -213,6 +213,10 @@ BEGIN
       'strategy_version', v_version
     );
 
+  UPDATE public.strategi_strategies
+  SET status = 'Diteruskan ke Aksi', updated_by = v_user, updated_at = now()
+  WHERE id = v_strategy_id;
+
   INSERT INTO public.strategi_action_handoffs (
     strategy_id, strategy_version, target_module, tasks, handoff_status,
     created_by, metadata, idempotency_key
@@ -231,10 +235,6 @@ BEGIN
     FROM public.strategi_action_handoffs h
     WHERE h.idempotency_key = v_key;
   END IF;
-
-  UPDATE public.strategi_strategies
-  SET status = 'Diteruskan ke Aksi', updated_by = v_user, updated_at = now()
-  WHERE id = v_strategy_id;
 
   RETURN QUERY SELECT v_handoff_id, v_strategy_id, v_version, v_created, v_key;
 END;

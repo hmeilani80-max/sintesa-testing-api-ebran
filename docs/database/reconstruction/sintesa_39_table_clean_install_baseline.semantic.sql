@@ -242,31 +242,75 @@ CREATE TABLE public.strategi_strategy_versions (
 
 ALTER TABLE public.app_state ADD CONSTRAINT app_state_pkey PRIMARY KEY (key);
 
-ALTER TABLE public.production_approval_events ADD CONSTRAINT production_approval_events_decision_check CHECK (decision = ANY (ARRAY['Diajukan'::text, 'Diajukan Kembali'::text, 'Disetujui'::text, 'Perlu Revisi'::text, 'Ditolak'::text, 'Tidak Berlaku'::text]));
-
 ALTER TABLE public.production_approval_events ADD CONSTRAINT production_approval_events_pkey PRIMARY KEY (id);
 
-ALTER TABLE public.production_approval_events ADD CONSTRAINT production_approval_events_production_id_fkey FOREIGN KEY (production_id) REFERENCES production_items(id) ON DELETE CASCADE;
+ALTER TABLE public.production_item_versions ADD CONSTRAINT production_item_versions_pkey PRIMARY KEY (id);
 
-ALTER TABLE public.production_approval_events ADD CONSTRAINT production_approval_events_version_number_check CHECK (version_number IS NULL OR version_number > 0);
+ALTER TABLE public.production_items ADD CONSTRAINT production_items_pkey PRIMARY KEY (id);
+
+ALTER TABLE public.production_prompt_templates ADD CONSTRAINT production_prompt_templates_pkey PRIMARY KEY (id);
+
+ALTER TABLE public.production_snapshot_imports ADD CONSTRAINT production_snapshot_imports_pkey PRIMARY KEY (id);
+
+ALTER TABLE public.social_campaign_approvals ADD CONSTRAINT social_campaign_approvals_pkey PRIMARY KEY (id);
+
+ALTER TABLE public.social_campaign_history ADD CONSTRAINT social_campaign_history_pkey PRIMARY KEY (id);
+
+ALTER TABLE public.social_campaign_posts ADD CONSTRAINT social_campaign_posts_pkey PRIMARY KEY (id);
+
+ALTER TABLE public.social_campaign_targets ADD CONSTRAINT social_campaign_targets_pkey PRIMARY KEY (id);
+
+ALTER TABLE public.social_campaigns ADD CONSTRAINT social_campaigns_pkey PRIMARY KEY (id);
+
+ALTER TABLE public.strategi_action_handoffs ADD CONSTRAINT strategi_action_handoffs_pkey PRIMARY KEY (id);
+
+ALTER TABLE public.strategi_approval_events ADD CONSTRAINT strategi_approval_events_pkey PRIMARY KEY (id);
+
+ALTER TABLE public.strategi_archives ADD CONSTRAINT strategi_archives_pkey PRIMARY KEY (id);
+
+ALTER TABLE public.strategi_evidence_sources ADD CONSTRAINT strategi_evidence_sources_pkey PRIMARY KEY (id);
+
+ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_pkey PRIMARY KEY (id);
+
+ALTER TABLE public.strategi_strategy_versions ADD CONSTRAINT strategi_strategy_versions_pkey PRIMARY KEY (id);
 
 ALTER TABLE public.production_approval_events ADD CONSTRAINT production_approval_events_event_key_key UNIQUE (event_key);
 
 ALTER TABLE public.production_item_versions ADD CONSTRAINT production_item_versions_production_id_version_number_key UNIQUE (production_id, version_number);
 
-ALTER TABLE public.production_item_versions ADD CONSTRAINT production_item_versions_version_number_check CHECK (version_number > 0);
+ALTER TABLE public.production_prompt_templates ADD CONSTRAINT production_prompt_templates_output_type_key UNIQUE (output_type);
 
-ALTER TABLE public.production_item_versions ADD CONSTRAINT production_item_versions_pkey PRIMARY KEY (id);
+ALTER TABLE public.social_campaign_posts ADD CONSTRAINT social_campaign_posts_campaign_id_legacy_post_id_key UNIQUE (campaign_id, legacy_post_id);
 
-ALTER TABLE public.production_item_versions ADD CONSTRAINT production_item_versions_production_id_fkey FOREIGN KEY (production_id) REFERENCES production_items(id) ON DELETE CASCADE;
+ALTER TABLE public.social_campaign_targets ADD CONSTRAINT social_campaign_targets_campaign_id_account_key_key UNIQUE (campaign_id, account_key);
+
+ALTER TABLE public.social_campaigns ADD CONSTRAINT social_campaigns_id_user_id_key UNIQUE (id, user_id);
+
+ALTER TABLE public.social_campaigns ADD CONSTRAINT social_campaigns_user_id_legacy_id_key UNIQUE (user_id, legacy_id);
+
+ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_slug_key UNIQUE (slug);
+
+ALTER TABLE public.strategi_strategy_versions ADD CONSTRAINT strategi_strategy_versions_strategy_id_version_number_key UNIQUE (strategy_id, version_number);
+
+ALTER TABLE public.production_approval_events ADD CONSTRAINT production_approval_events_decision_check CHECK (decision = ANY (ARRAY['Diajukan'::text, 'Diajukan Kembali'::text, 'Disetujui'::text, 'Perlu Revisi'::text, 'Ditolak'::text, 'Tidak Berlaku'::text]));
+
+ALTER TABLE public.production_approval_events ADD CONSTRAINT production_approval_events_version_number_check CHECK (version_number IS NULL OR version_number > 0);
 
 ALTER TABLE public.production_item_versions ADD CONSTRAINT production_item_versions_snapshot_check CHECK (jsonb_typeof(snapshot) = 'object'::text);
 
+ALTER TABLE public.production_item_versions ADD CONSTRAINT production_item_versions_version_number_check CHECK (version_number > 0);
+
+ALTER TABLE public.production_items ADD CONSTRAINT production_items_active_version_check CHECK (active_version >= 0);
+
+ALTER TABLE public.production_items ADD CONSTRAINT production_items_approval_status_check CHECK (approval_status IS NULL OR (approval_status = ANY (ARRAY['Menunggu'::text, 'Disetujui'::text, 'Ditolak'::text, 'Perlu Revisi'::text])));
+
+ALTER TABLE public.production_items ADD CONSTRAINT production_items_brief_check CHECK (jsonb_typeof(brief) = 'object'::text);
+
 ALTER TABLE public.production_items ADD CONSTRAINT production_items_content_check CHECK (jsonb_typeof(content) = 'object'::text);
 
-ALTER TABLE public.production_items ADD CONSTRAINT production_items_id_check CHECK (length(btrim(id)) > 0);
+ALTER TABLE public.production_items ADD CONSTRAINT production_items_destinations_check CHECK (jsonb_typeof(destinations) = 'array'::text);
 
-ALTER TABLE public.production_items ADD CONSTRAINT production_items_pkey PRIMARY KEY (id);
+ALTER TABLE public.production_items ADD CONSTRAINT production_items_id_check CHECK (length(btrim(id)) > 0);
 
 ALTER TABLE public.production_items ADD CONSTRAINT production_items_production_status_check CHECK (production_status = ANY (ARRAY['Draft'::text, 'Generating'::text, 'Generated'::text]));
 
@@ -276,153 +320,109 @@ ALTER TABLE public.production_items ADD CONSTRAINT production_items_source_check
 
 ALTER TABLE public.production_items ADD CONSTRAINT production_items_variant_check CHECK (variant >= 0);
 
-ALTER TABLE public.production_items ADD CONSTRAINT production_items_active_version_check CHECK (active_version >= 0);
-
-ALTER TABLE public.production_items ADD CONSTRAINT production_items_approval_status_check CHECK (approval_status IS NULL OR (approval_status = ANY (ARRAY['Menunggu'::text, 'Disetujui'::text, 'Ditolak'::text, 'Perlu Revisi'::text])));
-
-ALTER TABLE public.production_items ADD CONSTRAINT production_items_brief_check CHECK (jsonb_typeof(brief) = 'object'::text);
-
-ALTER TABLE public.production_items ADD CONSTRAINT production_items_destinations_check CHECK (jsonb_typeof(destinations) = 'array'::text);
-
-ALTER TABLE public.production_prompt_templates ADD CONSTRAINT production_prompt_templates_version_check CHECK (version > 0);
-
-ALTER TABLE public.production_prompt_templates ADD CONSTRAINT production_prompt_templates_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES auth.users(id) ON DELETE SET NULL;
-
-ALTER TABLE public.production_prompt_templates ADD CONSTRAINT production_prompt_templates_prompt_text_check CHECK (char_length(prompt_text) >= 20 AND char_length(prompt_text) <= 20000);
-
-ALTER TABLE public.production_prompt_templates ADD CONSTRAINT production_prompt_templates_pkey PRIMARY KEY (id);
-
-ALTER TABLE public.production_prompt_templates ADD CONSTRAINT production_prompt_templates_output_type_key UNIQUE (output_type);
+ALTER TABLE public.production_prompt_templates ADD CONSTRAINT production_prompt_templates_output_family_check CHECK (output_family = ANY (ARRAY['News'::text, 'Visual'::text, 'Video'::text, 'Audio'::text, 'Social'::text]));
 
 ALTER TABLE public.production_prompt_templates ADD CONSTRAINT production_prompt_templates_output_type_check CHECK (output_type = ANY (ARRAY['News Article'::text, 'Infografis'::text, 'Carousel'::text, 'Video Pendek'::text, 'Audio / Podcast'::text, 'Distribusi Sosial'::text]));
 
-ALTER TABLE public.production_prompt_templates ADD CONSTRAINT production_prompt_templates_output_family_check CHECK (output_family = ANY (ARRAY['News'::text, 'Visual'::text, 'Video'::text, 'Audio'::text, 'Social'::text]));
+ALTER TABLE public.production_prompt_templates ADD CONSTRAINT production_prompt_templates_prompt_text_check CHECK (char_length(prompt_text) >= 20 AND char_length(prompt_text) <= 20000);
 
-ALTER TABLE public.production_snapshot_imports ADD CONSTRAINT production_snapshot_imports_source_check CHECK (source = 'frontend_snapshot'::text);
+ALTER TABLE public.production_prompt_templates ADD CONSTRAINT production_prompt_templates_version_check CHECK (version > 0);
 
 ALTER TABLE public.production_snapshot_imports ADD CONSTRAINT production_snapshot_imports_item_count_check CHECK (item_count >= 0);
 
-ALTER TABLE public.production_snapshot_imports ADD CONSTRAINT production_snapshot_imports_pkey PRIMARY KEY (id);
-
-ALTER TABLE public.social_campaign_approvals ADD CONSTRAINT social_campaign_approvals_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
-
-ALTER TABLE public.social_campaign_approvals ADD CONSTRAINT social_campaign_approvals_pkey PRIMARY KEY (id);
-
-ALTER TABLE public.social_campaign_approvals ADD CONSTRAINT social_campaign_approvals_campaign_owner_fkey FOREIGN KEY (campaign_id, user_id) REFERENCES social_campaigns(id, user_id) ON DELETE CASCADE;
-
-ALTER TABLE public.social_campaign_history ADD CONSTRAINT social_campaign_history_pkey PRIMARY KEY (id);
-
-ALTER TABLE public.social_campaign_history ADD CONSTRAINT social_campaign_history_campaign_owner_fkey FOREIGN KEY (campaign_id, user_id) REFERENCES social_campaigns(id, user_id) ON DELETE CASCADE;
-
-ALTER TABLE public.social_campaign_history ADD CONSTRAINT social_campaign_history_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
-
-ALTER TABLE public.social_campaign_posts ADD CONSTRAINT social_campaign_posts_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
-
-ALTER TABLE public.social_campaign_posts ADD CONSTRAINT social_campaign_posts_pkey PRIMARY KEY (id);
-
-ALTER TABLE public.social_campaign_posts ADD CONSTRAINT social_campaign_posts_campaign_owner_fkey FOREIGN KEY (campaign_id, user_id) REFERENCES social_campaigns(id, user_id) ON DELETE CASCADE;
-
-ALTER TABLE public.social_campaign_posts ADD CONSTRAINT social_campaign_posts_campaign_id_legacy_post_id_key UNIQUE (campaign_id, legacy_post_id);
-
-ALTER TABLE public.social_campaign_targets ADD CONSTRAINT social_campaign_targets_campaign_owner_fkey FOREIGN KEY (campaign_id, user_id) REFERENCES social_campaigns(id, user_id) ON DELETE CASCADE;
-
-ALTER TABLE public.social_campaign_targets ADD CONSTRAINT social_campaign_targets_pkey PRIMARY KEY (id);
-
-ALTER TABLE public.social_campaign_targets ADD CONSTRAINT social_campaign_targets_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
-
-ALTER TABLE public.social_campaign_targets ADD CONSTRAINT social_campaign_targets_campaign_id_account_key_key UNIQUE (campaign_id, account_key);
-
-ALTER TABLE public.social_campaigns ADD CONSTRAINT social_campaigns_pkey PRIMARY KEY (id);
-
-ALTER TABLE public.social_campaigns ADD CONSTRAINT social_campaigns_user_id_legacy_id_key UNIQUE (user_id, legacy_id);
-
-ALTER TABLE public.social_campaigns ADD CONSTRAINT social_campaigns_id_user_id_key UNIQUE (id, user_id);
-
-ALTER TABLE public.social_campaigns ADD CONSTRAINT social_campaigns_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
-
-ALTER TABLE public.strategi_action_handoffs ADD CONSTRAINT strategi_action_handoffs_strategy_id_fkey FOREIGN KEY (strategy_id) REFERENCES strategi_strategies(id) ON DELETE CASCADE;
-
-ALTER TABLE public.strategi_action_handoffs ADD CONSTRAINT strategi_action_handoffs_tasks_check CHECK (jsonb_typeof(tasks) = 'array'::text);
-
-ALTER TABLE public.strategi_action_handoffs ADD CONSTRAINT strategi_action_handoffs_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+ALTER TABLE public.production_snapshot_imports ADD CONSTRAINT production_snapshot_imports_source_check CHECK (source = 'frontend_snapshot'::text);
 
 ALTER TABLE public.strategi_action_handoffs ADD CONSTRAINT strategi_action_handoffs_handoff_status_check CHECK (handoff_status = ANY (ARRAY['Diteruskan'::text, 'Diproses'::text, 'Selesai'::text, 'Dibatalkan'::text]));
 
 ALTER TABLE public.strategi_action_handoffs ADD CONSTRAINT strategi_action_handoffs_metadata_check CHECK (jsonb_typeof(metadata) = 'object'::text);
 
-ALTER TABLE public.strategi_action_handoffs ADD CONSTRAINT strategi_action_handoffs_pkey PRIMARY KEY (id);
-
 ALTER TABLE public.strategi_action_handoffs ADD CONSTRAINT strategi_action_handoffs_strategy_version_check CHECK (strategy_version IS NULL OR strategy_version > 0);
 
-ALTER TABLE public.strategi_approval_events ADD CONSTRAINT strategi_approval_events_pkey PRIMARY KEY (id);
-
-ALTER TABLE public.strategi_approval_events ADD CONSTRAINT strategi_approval_events_strategy_id_fkey FOREIGN KEY (strategy_id) REFERENCES strategi_strategies(id) ON DELETE CASCADE;
-
-ALTER TABLE public.strategi_approval_events ADD CONSTRAINT strategi_approval_events_version_number_check CHECK (version_number IS NULL OR version_number > 0);
-
-ALTER TABLE public.strategi_approval_events ADD CONSTRAINT strategi_approval_events_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+ALTER TABLE public.strategi_action_handoffs ADD CONSTRAINT strategi_action_handoffs_tasks_check CHECK (jsonb_typeof(tasks) = 'array'::text);
 
 ALTER TABLE public.strategi_approval_events ADD CONSTRAINT strategi_approval_events_event_type_check CHECK (event_type = ANY (ARRAY['Diajukan'::text, 'Disetujui'::text, 'Ditolak'::text, 'Perlu Perubahan'::text, 'Dibatalkan'::text]));
 
-ALTER TABLE public.strategi_approval_events ADD CONSTRAINT strategi_approval_events_reviewer_id_fkey FOREIGN KEY (reviewer_id) REFERENCES auth.users(id) ON DELETE SET NULL;
-
-ALTER TABLE public.strategi_archives ADD CONSTRAINT strategi_archives_version_number_check CHECK (version_number IS NULL OR version_number > 0);
-
-ALTER TABLE public.strategi_archives ADD CONSTRAINT strategi_archives_archived_by_fkey FOREIGN KEY (archived_by) REFERENCES auth.users(id) ON DELETE SET NULL;
-
-ALTER TABLE public.strategi_archives ADD CONSTRAINT strategi_archives_pkey PRIMARY KEY (id);
+ALTER TABLE public.strategi_approval_events ADD CONSTRAINT strategi_approval_events_version_number_check CHECK (version_number IS NULL OR version_number > 0);
 
 ALTER TABLE public.strategi_archives ADD CONSTRAINT strategi_archives_snapshot_check CHECK (jsonb_typeof(snapshot) = 'object'::text);
 
-ALTER TABLE public.strategi_archives ADD CONSTRAINT strategi_archives_strategy_id_fkey FOREIGN KEY (strategy_id) REFERENCES strategi_strategies(id) ON DELETE RESTRICT;
-
-ALTER TABLE public.strategi_evidence_sources ADD CONSTRAINT strategi_evidence_sources_metadata_check CHECK (jsonb_typeof(metadata) = 'object'::text);
+ALTER TABLE public.strategi_archives ADD CONSTRAINT strategi_archives_version_number_check CHECK (version_number IS NULL OR version_number > 0);
 
 ALTER TABLE public.strategi_evidence_sources ADD CONSTRAINT strategi_evidence_sources_classification_check CHECK (classification = ANY (ARRAY['Publik'::text, 'Internal'::text, 'Terbatas'::text, 'Rahasia'::text]));
 
-ALTER TABLE public.strategi_evidence_sources ADD CONSTRAINT strategi_evidence_sources_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
-
-ALTER TABLE public.strategi_evidence_sources ADD CONSTRAINT strategi_evidence_sources_pkey PRIMARY KEY (id);
+ALTER TABLE public.strategi_evidence_sources ADD CONSTRAINT strategi_evidence_sources_metadata_check CHECK (jsonb_typeof(metadata) = 'object'::text);
 
 ALTER TABLE public.strategi_evidence_sources ADD CONSTRAINT strategi_evidence_sources_statement_check CHECK (length(btrim(statement)) > 0);
-
-ALTER TABLE public.strategi_evidence_sources ADD CONSTRAINT strategi_evidence_sources_strategy_id_fkey FOREIGN KEY (strategy_id) REFERENCES strategi_strategies(id) ON DELETE CASCADE;
 
 ALTER TABLE public.strategi_evidence_sources ADD CONSTRAINT strategi_evidence_sources_verification_status_check CHECK (verification_status = ANY (ARRAY['Terverifikasi'::text, 'Belum Terverifikasi'::text, 'Ditolak'::text, 'Perlu Ditinjau'::text]));
 
 ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_approach_check CHECK (approach IS NULL OR (approach = ANY (ARRAY['News-led'::text, 'Social-led'::text, 'Integrated'::text])));
 
-ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_slug_key UNIQUE (slug);
-
-ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_platforms_check CHECK (jsonb_typeof(platforms) = 'array'::text);
-
-ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_pkey PRIMARY KEY (id);
+ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_check CHECK (source = 'Situasi'::text AND situation_slug IS NOT NULL OR source = 'Input Manual'::text);
 
 ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_metadata_check CHECK (jsonb_typeof(metadata) = 'object'::text);
 
-ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
-
-ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_check CHECK (source = 'Situasi'::text AND situation_slug IS NOT NULL OR source = 'Input Manual'::text);
-
-ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES auth.users(id) ON DELETE SET NULL;
-
-ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_title_check CHECK (length(btrim(title)) > 0);
-
-ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_status_check CHECK (status = ANY (ARRAY['Draf'::text, 'Dalam Penyusunan'::text, 'Siap Dilaksanakan'::text, 'Diteruskan ke Aksi'::text, 'Arsip'::text]));
+ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_platforms_check CHECK (jsonb_typeof(platforms) = 'array'::text);
 
 ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_source_check CHECK (source = ANY (ARRAY['Situasi'::text, 'Input Manual'::text]));
 
-ALTER TABLE public.strategi_strategy_versions ADD CONSTRAINT strategi_strategy_versions_strategy_id_version_number_key UNIQUE (strategy_id, version_number);
+ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_status_check CHECK (status = ANY (ARRAY['Draf'::text, 'Dalam Penyusunan'::text, 'Siap Dilaksanakan'::text, 'Diteruskan ke Aksi'::text, 'Arsip'::text]));
 
-ALTER TABLE public.strategi_strategy_versions ADD CONSTRAINT strategi_strategy_versions_strategy_id_fkey FOREIGN KEY (strategy_id) REFERENCES strategi_strategies(id) ON DELETE CASCADE;
+ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_title_check CHECK (length(btrim(title)) > 0);
 
 ALTER TABLE public.strategi_strategy_versions ADD CONSTRAINT strategi_strategy_versions_snapshot_check CHECK (jsonb_typeof(snapshot) = 'object'::text);
 
-ALTER TABLE public.strategi_strategy_versions ADD CONSTRAINT strategi_strategy_versions_pkey PRIMARY KEY (id);
+ALTER TABLE public.strategi_strategy_versions ADD CONSTRAINT strategi_strategy_versions_version_number_check CHECK (version_number > 0);
+
+ALTER TABLE public.production_approval_events ADD CONSTRAINT production_approval_events_production_id_fkey FOREIGN KEY (production_id) REFERENCES production_items(id) ON DELETE CASCADE;
+
+ALTER TABLE public.production_item_versions ADD CONSTRAINT production_item_versions_production_id_fkey FOREIGN KEY (production_id) REFERENCES production_items(id) ON DELETE CASCADE;
+
+ALTER TABLE public.production_prompt_templates ADD CONSTRAINT production_prompt_templates_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+ALTER TABLE public.social_campaign_approvals ADD CONSTRAINT social_campaign_approvals_campaign_owner_fkey FOREIGN KEY (campaign_id, user_id) REFERENCES social_campaigns(id, user_id) ON DELETE CASCADE;
+
+ALTER TABLE public.social_campaign_approvals ADD CONSTRAINT social_campaign_approvals_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+ALTER TABLE public.social_campaign_history ADD CONSTRAINT social_campaign_history_campaign_owner_fkey FOREIGN KEY (campaign_id, user_id) REFERENCES social_campaigns(id, user_id) ON DELETE CASCADE;
+
+ALTER TABLE public.social_campaign_history ADD CONSTRAINT social_campaign_history_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+ALTER TABLE public.social_campaign_posts ADD CONSTRAINT social_campaign_posts_campaign_owner_fkey FOREIGN KEY (campaign_id, user_id) REFERENCES social_campaigns(id, user_id) ON DELETE CASCADE;
+
+ALTER TABLE public.social_campaign_posts ADD CONSTRAINT social_campaign_posts_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+ALTER TABLE public.social_campaign_targets ADD CONSTRAINT social_campaign_targets_campaign_owner_fkey FOREIGN KEY (campaign_id, user_id) REFERENCES social_campaigns(id, user_id) ON DELETE CASCADE;
+
+ALTER TABLE public.social_campaign_targets ADD CONSTRAINT social_campaign_targets_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+ALTER TABLE public.social_campaigns ADD CONSTRAINT social_campaigns_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+ALTER TABLE public.strategi_action_handoffs ADD CONSTRAINT strategi_action_handoffs_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+ALTER TABLE public.strategi_action_handoffs ADD CONSTRAINT strategi_action_handoffs_strategy_id_fkey FOREIGN KEY (strategy_id) REFERENCES strategi_strategies(id) ON DELETE CASCADE;
+
+ALTER TABLE public.strategi_approval_events ADD CONSTRAINT strategi_approval_events_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+ALTER TABLE public.strategi_approval_events ADD CONSTRAINT strategi_approval_events_reviewer_id_fkey FOREIGN KEY (reviewer_id) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+ALTER TABLE public.strategi_approval_events ADD CONSTRAINT strategi_approval_events_strategy_id_fkey FOREIGN KEY (strategy_id) REFERENCES strategi_strategies(id) ON DELETE CASCADE;
+
+ALTER TABLE public.strategi_archives ADD CONSTRAINT strategi_archives_archived_by_fkey FOREIGN KEY (archived_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+ALTER TABLE public.strategi_archives ADD CONSTRAINT strategi_archives_strategy_id_fkey FOREIGN KEY (strategy_id) REFERENCES strategi_strategies(id) ON DELETE RESTRICT;
+
+ALTER TABLE public.strategi_evidence_sources ADD CONSTRAINT strategi_evidence_sources_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+ALTER TABLE public.strategi_evidence_sources ADD CONSTRAINT strategi_evidence_sources_strategy_id_fkey FOREIGN KEY (strategy_id) REFERENCES strategi_strategies(id) ON DELETE CASCADE;
+
+ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
+
+ALTER TABLE public.strategi_strategies ADD CONSTRAINT strategi_strategies_updated_by_fkey FOREIGN KEY (updated_by) REFERENCES auth.users(id) ON DELETE SET NULL;
 
 ALTER TABLE public.strategi_strategy_versions ADD CONSTRAINT strategi_strategy_versions_created_by_fkey FOREIGN KEY (created_by) REFERENCES auth.users(id) ON DELETE SET NULL;
 
-ALTER TABLE public.strategi_strategy_versions ADD CONSTRAINT strategi_strategy_versions_version_number_check CHECK (version_number > 0);
+ALTER TABLE public.strategi_strategy_versions ADD CONSTRAINT strategi_strategy_versions_strategy_id_fkey FOREIGN KEY (strategy_id) REFERENCES strategi_strategies(id) ON DELETE CASCADE;
 
 CREATE INDEX production_approval_events_history_idx ON public.production_approval_events USING btree (production_id, created_at DESC);
 

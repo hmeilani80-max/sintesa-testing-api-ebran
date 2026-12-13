@@ -241,3 +241,49 @@ REVOKE ALL ON FUNCTION public.persist_strategi_strategy(jsonb) FROM PUBLIC, anon
 REVOKE ALL ON FUNCTION public.persist_strategi_handoff(text, jsonb, jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.persist_strategi_strategy(jsonb) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.persist_strategi_handoff(text, jsonb, jsonb) TO authenticated;
+
+
+-- Relational provenance and cross-client duplicate protection for Produksi.
+ALTER TABLE public.production_items
+  ADD COLUMN IF NOT EXISTS handoff_id uuid,
+  ADD COLUMN IF NOT EXISTS strategy_version integer,
+  ADD COLUMN IF NOT EXISTS source_task_ids jsonb NOT NULL DEFAULT '[]'::jsonb;
+
+ALTER TABLE public.production_items
+  ADD CONSTRAINT production_items_handoff_id_fkey
+  FOREIGN KEY (handoff_id) REFERENCES public.strategi_action_handoffs(id) ON DELETE SET NULL;
+
+ALTER TABLE public.production_items
+  ADD CONSTRAINT production_items_source_task_ids_check
+  CHECK (jsonb_typeof(source_task_ids) = 'array');
+
+ALTER TABLE public.production_items
+  ADD CONSTRAINT production_items_strategy_version_check
+  CHECK (strategy_version IS NULL OR strategy_version > 0);
+
+CREATE UNIQUE INDEX IF NOT EXISTS production_items_handoff_output_uidx
+  ON public.production_items (handoff_id, output_type)
+  WHERE handoff_id IS NOT NULL;
+
+CREATE OR REPLACE FUNCTION public.sync_production_handoff_provenance()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  NEW.handoff_id := NULLIF(NEW.snapshot->>'handoffId', '')::uuid;
+  NEW.strategy_version := NULLIF(NEW.snapshot->>'strategyVersion', '')::integer;
+  NEW.source_task_ids := CASE
+    WHEN jsonb_typeof(NEW.snapshot->'sourceTaskIds') = 'array'
+      THEN NEW.snapshot->'sourceTaskIds'
+    ELSE '[]'::jsonb
+  END;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS production_items_sync_handoff_provenance
+  ON public.production_items;
+CREATE TRIGGER production_items_sync_handoff_provenance
+BEFORE INSERT OR UPDATE OF snapshot ON public.production_items
+FOR EACH ROW EXECUTE FUNCTION public.sync_production_handoff_provenance();

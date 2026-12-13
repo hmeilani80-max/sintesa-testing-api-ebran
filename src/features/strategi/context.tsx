@@ -123,7 +123,7 @@ export function StrategyProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Value>(
     () => ({ strategies, handoffs, loading, error, addStrategy, updateStrategy, sendToAction }),
-    [strategies, handoffs, loading, error],
+    [strategies, handoffs, loading, error, addStrategy, updateStrategy, sendToAction],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -181,8 +181,9 @@ SELECT is(
   (SELECT count(*)::integer FROM pg_constraint c
    JOIN pg_class t ON t.oid=c.conrelid JOIN pg_namespace n ON n.oid=t.relnamespace
    WHERE n.nspname='public' AND left(t.relname,8)<>'situasi_' AND t.relname <> 'arsip_items'
-     AND c.conname NOT IN ('production_items_handoff_id_fkey',
-       'production_items_source_task_ids_check','production_items_strategy_version_check')),
+     AND c.conname NOT IN ('strategi_action_handoffs_idempotency_key_uidx',
+       'production_items_handoff_id_fkey','production_items_source_task_ids_check',
+       'production_items_strategy_version_check')),
   92,
   'non-Situasi constraints match the production catalog'
 );

@@ -94,7 +94,7 @@ export function deriveTasks({ productions, campaigns, orders }: Sources): Task[]
   for (const p of productions) {
     const k = `prod:${p.id}`;
     const approvalNotes: Note[] = p.approvals.filter((a) => a.note).map((a) => ({ at: a.at, author: a.actor, text: a.note!, origin: "Persetujuan" as const }));
-    const situation = p.situationName ?? "Demonstrasi Nasional";
+    const situation = p.situationName ?? "Tanpa situasi";
     // While approval is pending the job IS the review: one row, one status.
     if (p.approval !== "Menunggu") out.push({ id: k, title: `Produksi ${p.title}`, source: "Produksi", kind: `Produksi ${p.type}`, situation, strategy: p.strategyTitle,
       pic: PIC_BY_TYPE[p.type] ?? "Belum Ditentukan", support: p.approval ? ["Supervisor"] : [], due: null, priority: "Normal",
@@ -186,7 +186,7 @@ export function filterTasks(tasks: Task[], f: Filters, now = currentDateTime()) 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 export const fmtDue = (iso: string | null) => { if (!iso) return "Belum dijadwalkan"; const [d, t] = iso.split("T"); const [, m, day] = d!.split("-"); return `${Number(day)} ${MONTHS[Number(m) - 1]} ${t}`; };
 
-/** Simulated work notifications for the global bell (brief §12). */
+/** Workflow-derived and user-created task notifications for the global bell. */
 export function taskNotifications(tasks: Task[], now = currentDateTime()) {
   const out: { id: string; text: string; title: string }[] = [];
   for (const t of tasks) {

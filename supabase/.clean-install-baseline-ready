@@ -1,0 +1,1 @@
+Canonical Supabase clean-install baseline is present at supabase/migrations/20261214000000_canonical_schema_baseline.sql. Production ledger adoption remains a separate, explicitly approved operation; never replay this baseline on production.

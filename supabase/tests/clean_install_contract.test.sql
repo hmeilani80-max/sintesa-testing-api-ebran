@@ -3,7 +3,7 @@
 -- Assertions only: no application data is inserted, updated, or deleted.
 
 BEGIN;
-SELECT plan(70);
+SELECT plan(76);
 
 SELECT has_table('public', 'app_state');
 SELECT has_table('public', 'production_approval_events');
@@ -257,6 +257,51 @@ SELECT is(
      AND r.rolname IN ('anon','authenticated','service_role')),
   40,
   'PostgreSQL 17 MAINTAIN grants are preserved across the non-Situasi catalog'
+);
+
+
+SELECT is(
+  (SELECT count(*)::integer FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+   WHERE n.nspname='public' AND c.relkind='S' AND left(c.relname,8)<>'situasi_'),
+  0,
+  'non-Situasi catalog contains no standalone sequences'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+   WHERE n.nspname='public' AND c.relkind IN ('v','m') AND left(c.relname,8)<>'situasi_'),
+  0,
+  'non-Situasi catalog contains no views or materialized views'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM pg_type t JOIN pg_namespace n ON n.oid=t.typnamespace
+   WHERE n.nspname='public' AND t.typtype IN ('e','d','r')),
+  0,
+  'non-Situasi catalog contains no user-defined enum, domain, or range types'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM pg_constraint c
+   JOIN pg_class r ON r.oid=c.conrelid JOIN pg_namespace n ON n.oid=r.relnamespace
+   WHERE n.nspname='public' AND left(r.relname,8)<>'situasi_' AND NOT c.convalidated),
+  0,
+  'all non-Situasi constraints are validated'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM pg_attribute a
+   JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+   WHERE n.nspname='public' AND c.relkind IN ('r','p') AND left(c.relname,8)<>'situasi_'
+     AND a.attnum>0 AND NOT a.attisdropped AND a.attacl IS NOT NULL),
+  0,
+  'non-Situasi tables have no column-specific ACLs'
+);
+SELECT is(
+  (SELECT count(*)::integer FROM pg_attribute a
+   JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+   JOIN pg_type t ON t.oid=a.atttypid
+   WHERE n.nspname='public' AND c.relkind IN ('r','p') AND left(c.relname,8)<>'situasi_'
+     AND a.attnum>0 AND NOT a.attisdropped
+     AND a.attcollation<>0 AND a.attcollation<>t.typcollation),
+  0,
+  'non-Situasi columns use their type default collation'
 );
 
 SELECT * FROM finish();

@@ -3,7 +3,7 @@
 -- Assertions only: no application data is inserted, updated, or deleted.
 
 BEGIN;
-SELECT plan(69);
+SELECT plan(70);
 
 SELECT has_table('public', 'app_state');
 SELECT has_table('public', 'production_approval_events');
@@ -220,10 +220,14 @@ SELECT ok(
 
 
 SELECT is(
-  (SELECT count(*)::integer FROM information_schema.role_table_grants
-   WHERE table_schema='public' AND left(table_name,8)<>'situasi_' AND grantee='anon'),
-  42,
-  'non-Situasi anon table grants match the observed production ACL (six tables x seven privileges)'
+  (SELECT count(*)::integer
+   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+   CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) x
+   JOIN pg_roles r ON r.oid=x.grantee
+   WHERE n.nspname='public' AND c.relkind IN ('r','p')
+     AND left(c.relname,8)<>'situasi_' AND r.rolname='anon'),
+  48,
+  'non-Situasi anon table grants match the observed production ACL (six tables x eight privileges)'
 );
 SELECT is(
   (SELECT count(*)::integer FROM information_schema.routine_privileges
@@ -241,6 +245,18 @@ SELECT is(
      AND roles::text LIKE '%anon%'),
   0,
   'non-Situasi anon table grants do not create anon RLS row policies'
+);
+
+SELECT is(
+  (SELECT count(*)::integer
+   FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+   CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) x
+   JOIN pg_roles r ON r.oid=x.grantee
+   WHERE n.nspname='public' AND c.relkind IN ('r','p')
+     AND left(c.relname,8)<>'situasi_' AND x.privilege_type='MAINTAIN'
+     AND r.rolname IN ('anon','authenticated','service_role')),
+  40,
+  'PostgreSQL 17 MAINTAIN grants are preserved across the non-Situasi catalog'
 );
 
 SELECT * FROM finish();

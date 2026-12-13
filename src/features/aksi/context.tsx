@@ -245,7 +245,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
     };
   }, [setCampaigns]);
 
-// Keep relational parent/target/post/approval/history records in sync with campaign edits.
+  // Keep relational parent/target/post/approval/history records in sync with campaign edits.
   // Demo seed records are intentionally excluded by the repository.
   useEffect(() => {
     if (!campaignsRelationalReady) return;

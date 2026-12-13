@@ -43,7 +43,6 @@ type StrategyObservation = {
   metadata: Record<string, unknown> | null;
 };
 
-const db = supabase as any;
 
 export const Route = createFileRoute("/_authenticated/strategi/$slug")({
   head: () => ({

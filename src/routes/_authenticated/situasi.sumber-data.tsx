@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 
-const db = supabase as any;
 type RunRow = {
   id: string;
   source_category: "news" | "social" | "government";
@@ -141,7 +140,7 @@ function SituationSources() {
       )
       .subscribe();
     return () => {
-      void db.removeChannel(channel);
+      void supabase.removeChannel(channel);
     };
   }, [load]);
 

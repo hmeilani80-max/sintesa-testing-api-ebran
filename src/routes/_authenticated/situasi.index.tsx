@@ -22,7 +22,6 @@ import type { SituationEntry } from "@/features/situasi/data";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
-const db = supabase as any;
 
 export const Route = createFileRoute("/_authenticated/situasi/")({
   head: () => ({
@@ -278,7 +277,7 @@ function SituationCatalogue() {
       .subscribe();
     return () => {
       cancelled = true;
-      void db.removeChannel(channel);
+      void supabase.removeChannel(channel);
     };
   }, [findings.length]);
 

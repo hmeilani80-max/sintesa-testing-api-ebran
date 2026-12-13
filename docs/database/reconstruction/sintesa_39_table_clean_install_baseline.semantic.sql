@@ -849,17 +849,17 @@ end;
 $function$
 
 
-REVOKE ALL ON FUNCTION persist_social_campaign_atomic(jsonb,jsonb,jsonb,jsonb,jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.persist_social_campaign_atomic(jsonb,jsonb,jsonb,jsonb,jsonb) FROM PUBLIC;
 
-REVOKE ALL ON FUNCTION production_save_item(jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.production_save_item(jsonb) FROM PUBLIC;
 
-GRANT EXECUTE ON FUNCTION persist_social_campaign_atomic(jsonb,jsonb,jsonb,jsonb,jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.persist_social_campaign_atomic(jsonb,jsonb,jsonb,jsonb,jsonb) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION persist_social_campaign_atomic(jsonb,jsonb,jsonb,jsonb,jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.persist_social_campaign_atomic(jsonb,jsonb,jsonb,jsonb,jsonb) TO service_role;
 
-GRANT EXECUTE ON FUNCTION production_save_item(jsonb) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.production_save_item(jsonb) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION production_save_item(jsonb) TO service_role;
+GRANT EXECUTE ON FUNCTION public.production_save_item(jsonb) TO service_role;
 
 -- SECTION D: 22 Situasi tables and catalog-derived objects
 -- SEMANTIC RECONSTRUCTION FROM READ-ONLY PRODUCTION CATALOG

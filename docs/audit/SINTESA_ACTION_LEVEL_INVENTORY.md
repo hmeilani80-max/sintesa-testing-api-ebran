@@ -286,3 +286,186 @@ Metode: pembacaan source GitHub; tidak menjalankan aplikasi, tidak mengubah Supa
 - **Dampak / laporan dan jadwal:** route memegang konfigurasi report, state generating, dan schedule; belum ada bukti server function, penyimpanan jadwal, atau file PDF yang dihasilkan. Status: Belum terverifikasi (potensi simulasi).
 - **Beranda / periode:** opsi rentang tanggal ditemukan; query yang memakai pilihan tersebut belum dibuktikan. Status: Belum terverifikasi.
 - **Strategi / observasi:** detail strategi membaca `situasi_observations`; jalur ini merupakan dependency nyata Situasi → Strategi, tetapi relevansi/validasi observasi belum diuji.
+
+
+---
+
+# 11. Audit lanjutan: mutator Aksi sampai penyimpanan
+
+Basis: source `src/features/aksi/context.tsx`, `production.functions.ts`, `social-campaigns.repository.ts`, `use-cloud-state.ts`, dan route detail Aksi.
+
+## 11.1 Peta mutator
+
+| Mutator | Trigger UI | Efek state | Jalur simpan yang ditemukan | Status nyata |
+|---|---|---|---|---|
+| `createProductions` | Buat Produksi / Tinjau Produksi dari handoff | Membuat item dan memulai generate | Draft masuk state `aksi`; hasil/pending disimpan melalui `production_save_item` | Persistensi item terhubung; generation bergantung provider |
+| `generate` / `runGeneration` | Generate/Regenerate | Status Generating lalu Generated/Draft | Server function AI → `saveProductionItem` → RPC `production_save_item`; hasil hanya ditampilkan Generated setelah save sukses | Nyata untuk Gemini/Luma, bukan seluruh provider Model Hub |
+| `saveContent` | Edit konten | Version, history, invalidasi approval | State `aksi` disimpan oleh `useCloudState`; sinkron relational Produksi juga ada | Simpan cloud + relational; perlu uji reload dan race |
+| `submit` | Ajukan/Ajukan Ulang Persetujuan | Approval menjadi Menunggu | `app_state.aksi` dan mekanisme persistensi item Produksi | Workflow internal; bukan AI |
+| `decide` untuk Konten | Setujui/Revisi/Tolak | Approval, reviewNote, history | `app_state.aksi` + snapshot Produksi | Keputusan manusia; bukan AI |
+| `createCampaign` | Wizard Distribusi Sosial | Campaign dan history dibuat | Debounce 500 ms → `persist_social_campaign_atomic` untuk campaign + children | Relational, ownership per user |
+| `updatePost` | Edit caption/post | Caption, prep, history | Debounce campaign RPC | Relational |
+| `regenerate` | Generate ulang caption | Memanggil Gemini; mempertahankan caption lama bila gagal | Campaign RPC setelah hasil diterima | AI aktif hanya pada caption; editor tetap wajib |
+| `submitCampaign` | Ajukan/Ajukan Kembali | Status approval internal | Campaign RPC | Workflow approval internal |
+| `advanceCampaign` | Mulai/Proses posting berikutnya | Mengubah execution status dan history | Campaign RPC | **Simulasi**; tidak ada publisher API |
+| `retryPost` | Retry posting gagal | Mengubah execution status | Campaign RPC | **Simulasi**; tidak ada request ke platform |
+| `cancelCampaign` | Batalkan | Status dan execution posts | Campaign RPC | State internal; tidak membatalkan job di platform eksternal |
+| `createOrder` | Buat Order News | Order dan kanal dibuat | `app_state.aksi` | Internal state; belum ada tabel order relational |
+| `submitOrder` | Ajukan Approval Distribusi | Approval status | `app_state.aksi` | Internal workflow |
+| `sendOrder` | Kirim Order | Status order/kanal menjadi Dikirim | `app_state.aksi` | **Bukan pengiriman eksternal**; tidak ditemukan API media/publisher |
+| `setChannel` | Verifikasi, terima/tolak, pengerjaan, tayang, submit URL | Status dan URL kanal | `app_state.aksi` | Input manual dan state internal; URL tayang perlu validasi lebih ketat |
+| `setAccountConnection` | Sambungkan Ulang | Status akun menjadi Ready/Busy/Disconnected | `app_state.aksi` | **Bukan OAuth**; mutasi status UI |
+| `setAccountGroup`, `setAccountLabel`, `setAccountRoles` | Kelola akun sosial | Metadata akun berubah | `app_state.aksi` | Metadata internal; belum ada RBAC/credential store terhubung |
+
+## 11.2 Kesimpulan persistence Aksi
+- `useCloudState("aksi")` membaca `public.app_state` key `aksi`, lalu menyimpan snapshot setelah debounce 600 ms dengan antrean serial. Jika load gagal, setter menolak perubahan dan tidak menyimpan seed.
+- Produksi juga dibaca dari `production_items` dan disimpan melalui server function ber-auth ke RPC `production_save_item`; RPC memvalidasi payload, memeriksa versi stale, menyimpan snapshot, version history, dan approval event dalam transaksi.
+- Kampanye sosial dibaca dari `social_campaigns` dan ditulis melalui `persist_social_campaign_atomic`; parent dan child records (targets, posts, approvals, history) disimpan atomik.
+- Order distribusi berita, akun, serta log Aksi belum memiliki relational repository khusus pada source yang diperiksa; saat ini berada dalam snapshot `app_state.aksi`.
+- State task manual/PIC/catatan/aktivitas/status kalender berada di `useState` pada `TugasProvider`; belum ada persistence backend.
+- `sendOrder`, `advanceCampaign`, `retryPost`, dan reconnect akun tidak melakukan call eksternal pada handler yang diperiksa.
+
+# 12. Rekonsiliasi database produksi dengan source repository
+
+Pemeriksaan read-only dilakukan pada Supabase project `kaafosgeoxcqeidtzblq` (PostgreSQL 17.11). Tidak ada SQL DDL/DML yang dijalankan.
+
+## 12.1 Snapshot katalog produksi
+
+| Katalog | Hasil |
+|---|---:|
+| Tabel public | 39 |
+| Tabel dengan RLS aktif | 39/39 |
+| Policy RLS | 71 |
+| Event trigger pada information_schema | 5 |
+| Fungsi public | 7 |
+| Indeks | 101 |
+
+- Tidak ditemukan tabel public tanpa RLS.
+- Dua trigger object terlihat dalam katalog: trigger perubahan `situasi_observations` yang mencakup INSERT/UPDATE/DELETE dan trigger BEFORE pada `situasi_system_findings` untuk membersihkan risk flag yang stale.
+- Tujuh fungsi yang terpasang: `clear_stale_situasi_finding_risk`, `handle_situasi_observation_ews`, `ingest_situasi_apify_observation`, `ingest_situasi_rss_observation`, `persist_social_campaign_atomic`, `production_save_item`, `refresh_situasi_ews_for_topic`.
+
+## 12.2 Perbedaan kode aplikasi vs database produksi
+
+| Fitur/source call | Harapan kode | Fakta katalog produksi | Dampak |
+|---|---|---|---|
+| `src/features/arsip/repository.ts` → `arsip_items` | Tabel snapshot Arsip | `to_regclass('public.arsip_items')` = NULL | Load/save Arsip akan gagal di database ini; repository melempar error dan tidak menggunakan fixture fallback |
+| `saveStrategy` → `persist_strategi_strategy(jsonb)` | RPC menyimpan strategi + versi | Fungsi tidak ada pada 7 fungsi produksi | Buat/edit strategi gagal sampai migration diterapkan |
+| `saveStrategyHandoff` → `persist_strategi_handoff(text,jsonb,jsonb)` | RPC handoff atomik/idempoten | Fungsi tidak ada | Tombol Lanjutkan ke Aksi gagal pada produksi |
+| Handoff provenance | Kolom `handoff_id`, `strategy_version`, `source_task_ids` di `production_items` | Kolom tidak ada | Relasi task asal belum tersimpan di database produksi |
+| Handoff idempotency | `idempotency_key` + unique constraint pada `strategi_action_handoffs` | Kolom tidak ada | Perlindungan idempotency versi baru belum aktif |
+| Kampanye sosial | `persist_social_campaign_atomic` | Ada, SECURITY INVOKER, EXECUTE authenticated/service_role | Jalur relational tersedia |
+| Produksi | `production_save_item` | Ada, SECURITY INVOKER, EXECUTE authenticated/service_role | Jalur relational tersedia |
+
+## 12.3 Migration provenance dan ledger
+- Git tree `main` menyimpan dua file migration: `20261214000000_canonical_schema_baseline.sql` dan `20261215000100_versioned_strategi_action_handoffs.sql`.
+- Ledger Supabase produksi melaporkan 24 migration lama, mulai `20261009100404` sampai `20261127000800`; dua file repository di atas tidak tercatat pada ledger saat audit.
+- Canonical baseline secara eksplisit menyebut dirinya rekonstruksi semantik untuk fresh install, bukan SQL historis asli, dan melarang eksekusi terhadap database produksi yang sudah ada.
+- HOF migration merupakan perubahan lanjutan yang belum diterapkan di produksi. Jangan menjalankannya sebelum clean-install/upgrade path, ledger, trigger, constraint, serta test pgTAP direkonsiliasi.
+- `arsip_items` disebut sebagai perubahan lokal yang sengaja dikecualikan dari baseline; karena tabel tersebut tidak ada di produksi, implementasi Arsip belum dapat dianggap terhubung ke DB produksi.
+
+## 12.4 Akses dan policy
+- `app_state` memiliki tiga policy authenticated untuk key `situasi`, `strategi`, `aksi`; ini cocok dengan model satu workspace bersama yang menggunakan snapshot bersama.
+- Tabel Strategi dan Produksi menggunakan policy authenticated yang luas (`USING true`/ `WITH CHECK true`) sesuai pola workspace bersama; belum ada pemisahan hak per peran pada jalur tersebut.
+- Tabel child Social Campaign memiliki policy `user_id = auth.uid()` untuk SELECT/INSERT/UPDATE/DELETE. Ini berbeda dari workspace bersama dan dapat membuat kampanye tidak terlihat lintas pengguna. Perlu keputusan desain eksplisit sebelum mengubah policy.
+- Ada dua policy permissive `FOR ALL` yang tumpang tindih pada 12 tabel Situasi (48 temuan advisor untuk kombinasi empat operasi). Ini bukan bukti bypass akses tambahan bila predicate sama, tetapi menambah evaluasi policy dan menandakan duplikasi migration.
+- Fungsi SECURITY DEFINER yang ditemukan tidak dapat dieksekusi oleh anon/authenticated; ingestion RPC hanya service_role. Fungsi user-facing Produksi/Kampanye menggunakan SECURITY INVOKER.
+- Advisor keamanan: leaked password protection Auth dinonaktifkan (WARN).
+- Advisor performa: 19 foreign key belum memiliki covering index, 19 index belum digunakan, 48 temuan multiple permissive policies, dan satu duplicate index pada `situasi_observations`.
+- Advisor health tidak melaporkan lint.
+
+## 12.5 Data operasional yang terlihat saat audit
+| Tabel | Jumlah row |
+|---|---:|
+| `app_state` | 3 |
+| `production_items` | 0 |
+| `social_campaigns` | 0 |
+| `strategi_strategies` | 0 |
+| `strategi_action_handoffs` | 0 |
+| `situasi_observations` | 0 |
+| `situasi_apify_items` | 0 |
+| `situasi_apify_ingestion_runs` | 0 |
+| `situasi_rss_ingestion_runs` | 0 |
+
+Angka ini adalah snapshot saat audit, bukan bukti bahwa tabel selalu kosong. Tiga baris `app_state` tidak diekspose isi JSON-nya dalam audit ini.
+
+# 13. Audit pipeline Situasi: Apify, RSS, deduplikasi, dan EWS
+
+## 13.1 Jadwal dan endpoint
+| Pipeline | Workflow | Jadwal GitHub Actions | Auth header | Endpoint |
+|---|---|---|---|---|
+| Apify | `.github/workflows/situasi-apify-ingestion.yml` | Setiap 3 jam (`0 */3 * * *`) | `x-apify-ingest-secret` | `situasi-apify-ingest` |
+| RSS | `.github/workflows/situasi-rss-ingestion.yml` | Setiap 15 menit (`*/15 * * * *`) | `x-ingest-secret` | `situasi-rss-ingest` |
+
+Keduanya juga mendukung `workflow_dispatch`, menggunakan concurrency group terpisah, dan secret hanya dimasukkan sebagai environment variable workflow (nilai secret tidak dibaca/ditampilkan).
+
+## 13.2 Apify
+- Edge Function memeriksa POST, `SITUASI_APIFY_INGEST_SECRET`, `APIFY_API_TOKEN`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, dan JSON `APIFY_SITUASI_ACTORS`.
+- Walaupun tipe kategori mendefinisikan `news | social | government`, request handler saat ini **menolak semua kecuali** `category=news` dan actor `mastertools/google-news-scraper`. Workflow juga hanya mengirim kategori news. Jadi pipeline terjadwal belum menjalankan kolektor sosial/pemerintah.
+- Google News membangun 234 query: enam topik sistem × satu cakupan nasional + 38 provinsi. Tiap query membatasi satu artikel; `maxItems` minimal 234 dan maksimal 500. Batas biaya per actor default USD 0.50 (diklem ke USD 0.50–25), konkurensi maksimal 5 Actor.
+- Data mentah disimpan di `situasi_apify_items`, hash SHA-256 pada URL (fallback: kategori + judul + isi + tanggal), unique `item_hash`, dan `ON CONFLICT DO NOTHING`. Import ulang memperbarui `topic_slug`/ `match_status` tanpa menggandakan raw item.
+- Item hanya diteruskan ke `ingest_situasi_apify_observation` bila topic cocok, URL valid, dan timestamp tersedia. RPC memakai partial unique source URL untuk item Apify.
+- **Gap lokasi penting:** `normalizeItem` mengisi `region` dari field generik `region | location | locationName | city`; field tersebut dapat berupa lokasi profil/akun, bukan lokasi kejadian. Nilai ini kemudian dipakai sebagai fallback `p_region` untuk observasi. Source saat ini belum membedakan `profile_location` dan `event_location`; pemetaan provinsi harus dianggap belum tervalidasi.
+- Kecocokan topik menggunakan keyword/topik sistem yang sudah ada (`existing_finding_keywords`), bukan LLM. Tidak ada klasifikasi sentimen AI di jalur ini.
+
+## 13.3 RSS
+- Feed statis saat ini enam sumber ANTARA: umum, politik, hukum, ekonomi, Jawa Barat terkini, dan Jabar nasional.
+- Parser mendukung RSS/Atom; URL artikel dibatasi ke HTTPS domain ANTARA/Jabar ANTARA.
+- Artikel yang diproses harus berumur maksimal 14 hari dan tidak lebih dari satu jam ke depan. Pencocokan topik menggunakan substring keyword/nama kategori yang ada.
+- RPC `ingest_situasi_rss_observation` mencegah duplikasi berdasarkan `source_url` untuk platform RSS. Metadata mencatat feed dan metode `exact_keyword`.
+- Sentimen dan wilayah pada metadata RSS diset `unclassified`; tidak ada ekstraksi wilayah atau sentimen otomatis.
+- Error per feed dikumpulkan; status run `success`, `partial`, atau `failed`; 502 diberikan bila seluruh feed gagal.
+
+## 13.4 EWS: bukan AI
+- Trigger observation memanggil `refresh_situasi_ews_for_topic` setiap insert/update/delete.
+- EWS mensyaratkan minimal 5 observasi aktual dalam 7 hari; jika tidak cukup, risk score dikosongkan dan status menjadi `insufficient`.
+- Skor deterministik: pertumbuhan observasi 35%, aktor 20%, cakupan wilayah 20%, sentimen negatif 25%; level dibagi Rendah/Sedang/Tinggi/Kritis.
+- Ini adalah rule/SQL scoring, bukan AI/LLM dan bukan prediksi probabilistik yang telah tervalidasi. Kolom sentimen negatif bergantung pada nilai sentiment di observation; pipeline RSS saat ini tidak mengklasifikasikannya.
+- Saat audit, tabel observations dan kedua ingestion run tables berisi 0 row. Karena itu EWS produksi tidak memiliki bukti observasi ingest terbaru pada snapshot audit.
+
+# 14. Inventaris aksi UI: status, validasi, dan kesalahan yang teridentifikasi
+
+| Aksi | Validasi yang terlihat | Output/efek | Error / gap |
+|---|---|---|---|
+| Buat topik Situasi | Nama/deskripsi, keyword/platform | Upsert `situasi_topics` | Sinkronisasi async; error log ada, UX error perlu uji |
+| Pantau temuan | Slug temuan | Upsert `situasi_topic_monitoring` | Perlu uji reload/realtime |
+| Buat/edit Strategi | Judul dan field strategi di form | RPC persist + versi | RPC belum ada di DB produksi |
+| Lanjutkan Strategi ke Aksi | Strategi ada; task plan non-empty | Handoff id/version/task | RPC belum ada di DB produksi |
+| Buat Produksi | DB relational harus loaded; brief theme/message; minimal satu output | AI generation | Error generation mengembalikan Draft; provider/model mismatch |
+| Generate ulang | Item ada; server auth; brief tervalidasi Zod | Version baru dan approval invalidated | Simpan gagal tidak boleh tampil Generated |
+| Edit konten | Form editor | Version/history update | Uji persist/read-after-write/reload |
+| Ajukan persetujuan | `canSubmit` dan DB loaded | Approval Menunggu | Workflow internal |
+| Putuskan approval | Catatan wajib untuk revisi/tolak | Status + note + history | Identitas approver statis/role belum dibuktikan dari auth |
+| Buat kampanye sosial | Asset approved, akun selectable, platform/timing, readiness checks | Campaign + posts | Ownership per-user tidak konsisten dengan workspace bersama |
+| Generate caption | Input brief/platform/asset tervalidasi Zod | Caption Gemini | Gagal mempertahankan caption lama; perlu human review |
+| Proses/retry/cancel kampanye | Approval dan state tertentu | Perubahan execution status | Simulasi, tanpa publisher API |
+| Buat order news | Konten dipilih dan kanal tidak kosong; 39 kanal tersedia | Order di app_state | Tidak ada backend publisher |
+| Kirim order news | Order disetujui | Status Dikirim | Hanya state; tidak mengirim ke kanal nyata |
+| Verifikasi/submit URL tayang | URL harus mulai dengan http | Status/URL kanal | Validasi URL lemah; tidak melakukan HEAD/verification terhadap domain |
+| Reconnect akun | Akun dipilih | Status Ready | Status lokal; tidak ada OAuth |
+| Ubah group/label/roles akun | Select UI | Metadata akun | Tidak menegakkan hak akses/RBAC |
+| Tambah tugas manual | Judul dan tenggat | Task local state | Hilang setelah reload; tidak ada backend |
+| Tambah catatan/PIC/status tugas | Task ID dan field UI | Overlay task | Local state, tidak persisten |
+| Cari/analisis Arsip | Query/filter; keyword heuristics | Hasil lokal | Tabel `arsip_items` tidak ada di produksi |
+| Download Arsip | Item tersedia | Toast | Eksplisit simulasi, tidak mengunduh file |
+| Dashboard Dampak/filter/laporan | Filter UI | Chart/summary | Data module statis; report generation/scheduling belum terhubung ke backend |
+| Administrasi pengguna/role/sumber/config | Navigasi kartu | Skeleton POC | Belum menjadi fungsi operasional |
+
+# 15. Kesimpulan audit lintas hulu-hilir
+
+## Dapat dibuktikan dari source + katalog
+1. Aksi Produksi mempunyai jalur autentikasi server, Zod validation, RPC save, versioning, dan read-after-write check.
+2. Distribusi Sosial mempunyai penyimpanan relational atomik dan tabel child, tetapi eksekusi posting masih simulasi.
+3. Situasi mempunyai pipeline Apify/RSS terjadwal di GitHub Actions, raw item store, dedup, ingestion RPC service-role, dan EWS berbasis SQL.
+4. Strategi repository sudah memanggil RPC versioned handoff, tetapi RPC dan kolom yang dibutuhkan belum ada di database produksi.
+5. Arsip repository sudah memanggil tabel yang tidak ada di database produksi.
+6. Order News, task manual, akun sosial, dan Dampak belum mempunyai backend eksternal/relational lengkap sesuai label UI.
+
+## Prioritas risiko
+- **P0 — kompatibilitas produksi:** Strategi save/handoff tidak kompatibel dengan schema/function produksi saat ini; Arsip memanggil tabel yang tidak ada.
+- **P1 — provenance & data operasional:** pipeline Apify hanya News/Google News, data run/item/observasi kosong pada snapshot, dan field lokasi generik dapat salah dianggap lokasi kejadian.
+- **P1 — akses workspace:** Social Campaign child records dibatasi per user sementara modul lain menggunakan shared workspace; perlu keputusan model akses.
+- **P1 — klaim operasional UI:** News send, Social post/retry, reconnect akun, download Arsip, Dampak report, dan tugas manual perlu diberi label simulasi/belum tersedia atau diimplementasikan.
+- **P2 — kualitas katalog:** 48 duplicate permissive-policy findings, 19 unindexed foreign keys, 19 unused indexes, 1 duplicate index, dan leaked-password protection disabled.
+
+## Batas audit
+Audit ini berbasis source GitHub dan query katalog read-only produksi. Tidak melakukan run Actor, trigger workflow, test transaksi produksi, browser E2E, OAuth, provider generation, atau deploy. Status yang tidak dibuktikan tetap ditandai belum terverifikasi.

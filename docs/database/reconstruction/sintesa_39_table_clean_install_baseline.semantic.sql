@@ -775,7 +775,7 @@ begin
 
   return v_campaign_id;
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.production_save_item(p_item jsonb)
@@ -881,7 +881,7 @@ begin
 
   return jsonb_build_object('id', v_id, 'version', v_version, 'created', v_created);
 end;
-$function$
+$function$;
 
 
 REVOKE ALL ON FUNCTION public.persist_social_campaign_atomic(jsonb,jsonb,jsonb,jsonb,jsonb) FROM PUBLIC, anon, authenticated, service_role;

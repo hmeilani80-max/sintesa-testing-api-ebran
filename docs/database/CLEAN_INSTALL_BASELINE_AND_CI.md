@@ -43,7 +43,7 @@ The final chain must have one timestamped SQL migration per reconciled remote le
 
 `.github/workflows/database-clean-install.yml` is intentionally fail-safe while the baseline is incomplete. It reports a notice and skips database integration tests until the canonical baseline file exists at:
 
-`supabase/migrations/20261009100404_clean_install_baseline.sql`
+`supabase/.clean-install-baseline-ready` (a readiness marker, not an executable migration)
 
 Once that approved baseline exists, CI pins Supabase CLI 3.4.0, starts a disposable local stack, runs `supabase db reset --local --no-seed`, then runs `supabase test db`. It never links to a hosted project and has no production credentials. A failed migration or SQL assertion fails the job.
 

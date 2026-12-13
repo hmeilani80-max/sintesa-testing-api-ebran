@@ -274,3 +274,15 @@ Metode: pembacaan source GitHub; tidak menjalankan aplikasi, tidak mengubah Supa
 | Administrasi | 2 | Parsial | Skeleton POC + state Aksi akun | Belum dijalankan |
 
 **Kesimpulan tahap ini:** jumlah route sudah direkonsiliasi (35/35), dan peta awal alur serta titik backend sudah dicatat. Namun inventaris action-level belum boleh dinyatakan final karena seluruh handler mutasi Aksi, Strategi, Distribusi, Situasi, serta seluruh tabel/RPC/migration dan workflow belum ditelusuri satu per satu. Tidak ada perubahan aplikasi/DB/provider yang dilakukan dalam tahap ini.
+
+
+## 10. Konfirmasi lanjutan pada aksi yang berisiko disalahartikan sebagai operasional
+
+- **Arsip / Download:** toast menyatakan unduhan disimulasikan. Status: simulasi UI, bukan download file.
+- **Arsip / reuse:** tiga tombol reuse ada, tetapi implementasi callback `reuse()` perlu ditelusuri penuh untuk memastikan payload benar-benar dikirim ke modul tujuan. Status: Belum terverifikasi.
+- **Akun Sosial / reconnect:** mengubah status menjadi `Ready` melalui context; belum ada bukti OAuth/API. Status: simulasi status koneksi sampai dibuktikan sebaliknya.
+- **Distribusi Sosial / advance:** label tombol secara eksplisit menyatakan simulasi; tidak boleh dilaporkan sebagai publikasi.
+- **Distribusi News / send:** status order berubah melalui context; belum ada bukti integrasi endpoint eksternal. Status: Belum terverifikasi.
+- **Dampak / laporan dan jadwal:** route memegang konfigurasi report, state generating, dan schedule; belum ada bukti server function, penyimpanan jadwal, atau file PDF yang dihasilkan. Status: Belum terverifikasi (potensi simulasi).
+- **Beranda / periode:** opsi rentang tanggal ditemukan; query yang memakai pilihan tersebut belum dibuktikan. Status: Belum terverifikasi.
+- **Strategi / observasi:** detail strategi membaca `situasi_observations`; jalur ini merupakan dependency nyata Situasi → Strategi, tetapi relevansi/validasi observasi belum diuji.

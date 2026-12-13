@@ -160,7 +160,8 @@ SELECT is(
 );
 
 
--- Non-Situasi catalog contract: 17 tables / 180 columns / 92 constraints / 45 indexes.
+-- Non-Situasi production-baseline catalog contract. HOF-01..06 additions are
+-- excluded here and asserted separately by strategy_handoff_contract.test.sql.
 SELECT is(
   (SELECT count(*)::integer FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
    WHERE n.nspname='public' AND c.relkind IN ('r','p') AND left(c.relname,8)<>'situasi_'),
@@ -169,20 +170,27 @@ SELECT is(
 );
 SELECT is(
   (SELECT count(*)::integer FROM information_schema.columns
-   WHERE table_schema='public' AND left(table_name,8)<>'situasi_'),
+   WHERE table_schema='public' AND left(table_name,8)<>'situasi_'
+     AND NOT (table_name='strategi_action_handoffs' AND column_name='idempotency_key')
+     AND NOT (table_name='production_items' AND column_name IN
+       ('handoff_id','strategy_version','source_task_ids'))),
   180,
   'non-Situasi columns match the production catalog'
 );
 SELECT is(
   (SELECT count(*)::integer FROM pg_constraint c
    JOIN pg_class t ON t.oid=c.conrelid JOIN pg_namespace n ON n.oid=t.relnamespace
-   WHERE n.nspname='public' AND left(t.relname,8)<>'situasi_'),
+   WHERE n.nspname='public' AND left(t.relname,8)<>'situasi_'
+     AND c.conname NOT IN ('production_items_handoff_id_fkey',
+       'production_items_source_task_ids_check','production_items_strategy_version_check')),
   92,
   'non-Situasi constraints match the production catalog'
 );
 SELECT is(
   (SELECT count(*)::integer FROM pg_indexes
-   WHERE schemaname='public' AND left(tablename,8)<>'situasi_'),
+   WHERE schemaname='public' AND left(tablename,8)<>'situasi_'
+     AND indexname NOT IN ('strategi_action_handoffs_idempotency_key_uidx',
+       'production_items_handoff_output_uidx')),
   45,
   'non-Situasi indexes match the production catalog'
 );
@@ -196,15 +204,17 @@ SELECT is(
   (SELECT count(*)::integer FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
    WHERE n.nspname='public' AND p.prokind IN ('f','p')
      AND p.proname NOT IN ('refresh_situasi_ews_for_topic','handle_situasi_observation_ews',
-       'clear_stale_situasi_finding_risk','ingest_situasi_rss_observation','ingest_situasi_apify_observation')),
+       'clear_stale_situasi_finding_risk','ingest_situasi_rss_observation','ingest_situasi_apify_observation',
+       'persist_strategi_strategy','persist_strategi_handoff','sync_production_handoff_provenance')),
   2,
   'non-Situasi functions and RPCs match the production catalog'
 );
 SELECT is(
   (SELECT count(*)::integer FROM information_schema.triggers
-   WHERE trigger_schema='public' AND left(event_object_table,8)<>'situasi_'),
-  0,
-  'non-Situasi tables have no catalog triggers'
+   WHERE trigger_schema='public' AND left(event_object_table,8)<>'situasi_'
+     AND trigger_name <> 'production_items_sync_handoff_provenance'),
+  1,
+  'the pre-existing non-Situasi production trigger is preserved; HOF trigger is tested separately'
 );
 SELECT is(
   (SELECT count(*)::integer FROM pg_publication_tables

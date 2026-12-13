@@ -1235,66 +1235,68 @@ create table public.situasi_trend_points (
 
 -- Constraints captured from pg_constraint.
 
+
+
 alter table public.situasi_account_profiles add constraint situasi_account_profiles_pkey PRIMARY KEY (username);
 alter table public.situasi_account_relations add constraint situasi_account_relations_pkey PRIMARY KEY (id);
-alter table public.situasi_account_relations add constraint situasi_account_relations_username_fkey FOREIGN KEY (username) REFERENCES situasi_account_profiles(username) ON DELETE CASCADE;
-alter table public.situasi_account_relations add constraint situasi_account_relations_username_related_username_relatio_key UNIQUE (username, related_username, relation_type);
 alter table public.situasi_account_uploads add constraint situasi_account_uploads_pkey PRIMARY KEY (id);
-alter table public.situasi_account_uploads add constraint situasi_account_uploads_username_fkey FOREIGN KEY (username) REFERENCES situasi_account_profiles(username) ON DELETE CASCADE;
 alter table public.situasi_actors add constraint situasi_actors_pkey PRIMARY KEY (id);
 alter table public.situasi_apify_ingestion_runs add constraint situasi_apify_ingestion_runs_pkey PRIMARY KEY (id);
-alter table public.situasi_apify_ingestion_runs add constraint situasi_apify_ingestion_runs_source_category_check CHECK ((source_category = ANY (ARRAY['news'::text, 'social'::text, 'government'::text])));
-alter table public.situasi_apify_ingestion_runs add constraint situasi_apify_ingestion_runs_status_check CHECK ((status = ANY (ARRAY['running'::text, 'success'::text, 'partial'::text, 'failed'::text])));
-alter table public.situasi_apify_items add constraint situasi_apify_items_item_hash_key UNIQUE (item_hash);
-alter table public.situasi_apify_items add constraint situasi_apify_items_match_status_check CHECK ((match_status = ANY (ARRAY['unmatched'::text, 'matched'::text, 'missing_timestamp'::text, 'missing_source_url'::text])));
 alter table public.situasi_apify_items add constraint situasi_apify_items_pkey PRIMARY KEY (id);
-alter table public.situasi_apify_items add constraint situasi_apify_items_run_id_fkey FOREIGN KEY (run_id) REFERENCES situasi_apify_ingestion_runs(id) ON DELETE SET NULL;
-alter table public.situasi_apify_items add constraint situasi_apify_items_source_category_check CHECK ((source_category = ANY (ARRAY['news'::text, 'social'::text, 'government'::text])));
-alter table public.situasi_apify_items add constraint situasi_apify_items_topic_slug_fkey FOREIGN KEY (topic_slug) REFERENCES situasi_system_findings(slug) ON DELETE SET NULL;
 alter table public.situasi_clusters add constraint situasi_clusters_pkey PRIMARY KEY (id);
 alter table public.situasi_comments add constraint situasi_comments_pkey PRIMARY KEY (id);
-alter table public.situasi_ews add constraint situasi_ews_data_quality_check CHECK ((data_quality = ANY (ARRAY['sufficient'::text, 'insufficient'::text])));
-alter table public.situasi_ews add constraint situasi_ews_level_check CHECK ((level = ANY (ARRAY['Rendah'::text, 'Sedang'::text, 'Tinggi'::text, 'Kritis'::text])));
 alter table public.situasi_ews add constraint situasi_ews_pkey PRIMARY KEY (slug);
-alter table public.situasi_ews add constraint situasi_ews_risk_score_check CHECK (((risk_score IS NULL) OR ((risk_score >= 0) AND (risk_score <= 100))));
-alter table public.situasi_ews add constraint situasi_ews_topic_slug_fkey FOREIGN KEY (topic_slug) REFERENCES situasi_system_findings(slug) ON DELETE CASCADE;
-alter table public.situasi_ews_history add constraint situasi_ews_history_ews_slug_fkey FOREIGN KEY (ews_slug) REFERENCES situasi_ews(slug) ON DELETE CASCADE;
 alter table public.situasi_ews_history add constraint situasi_ews_history_pkey PRIMARY KEY (id);
-alter table public.situasi_ews_history add constraint situasi_ews_history_status_check CHECK ((status = ANY (ARRAY['Baru'::text, 'Diterima'::text, 'Dalam Penanganan'::text, 'Dalam Pemantauan'::text, 'Selesai'::text])));
-alter table public.situasi_manipulation_contents add constraint situasi_manipulation_contents_pattern_id_fkey FOREIGN KEY (pattern_id) REFERENCES situasi_manipulation_patterns(id) ON DELETE CASCADE;
 alter table public.situasi_manipulation_contents add constraint situasi_manipulation_contents_pkey PRIMARY KEY (id);
 alter table public.situasi_manipulation_patterns add constraint situasi_manipulation_patterns_pkey PRIMARY KEY (id);
 alter table public.situasi_narratives add constraint situasi_narratives_pkey PRIMARY KEY (id);
 alter table public.situasi_observations add constraint situasi_observations_pkey PRIMARY KEY (id);
 alter table public.situasi_region_metrics add constraint situasi_region_metrics_pkey PRIMARY KEY (id);
+alter table public.situasi_risk_profiles add constraint situasi_risk_profiles_pkey PRIMARY KEY (topic_slug);
+alter table public.situasi_rss_ingestion_runs add constraint situasi_rss_ingestion_runs_pkey PRIMARY KEY (id);
+alter table public.situasi_sentiment_metrics add constraint situasi_sentiment_metrics_pkey PRIMARY KEY (id);
+alter table public.situasi_system_findings add constraint situasi_system_findings_pkey PRIMARY KEY (slug);
+alter table public.situasi_topic_monitoring add constraint situasi_topic_monitoring_pkey PRIMARY KEY (id);
+alter table public.situasi_topics add constraint situasi_topics_pkey PRIMARY KEY (slug);
+alter table public.situasi_trend_points add constraint situasi_trend_points_pkey PRIMARY KEY (id);
+alter table public.situasi_account_relations add constraint situasi_account_relations_username_related_username_relatio_key UNIQUE (username, related_username, relation_type);
+alter table public.situasi_apify_items add constraint situasi_apify_items_item_hash_key UNIQUE (item_hash);
+alter table public.situasi_topic_monitoring add constraint situasi_topic_monitoring_finding_slug_key UNIQUE (finding_slug);
+alter table public.situasi_trend_points add constraint situasi_trend_points_topic_slug_period_date_key UNIQUE (topic_slug, period_date);
+alter table public.situasi_apify_ingestion_runs add constraint situasi_apify_ingestion_runs_source_category_check CHECK ((source_category = ANY (ARRAY['news'::text, 'social'::text, 'government'::text])));
+alter table public.situasi_apify_ingestion_runs add constraint situasi_apify_ingestion_runs_status_check CHECK ((status = ANY (ARRAY['running'::text, 'success'::text, 'partial'::text, 'failed'::text])));
+alter table public.situasi_apify_items add constraint situasi_apify_items_match_status_check CHECK ((match_status = ANY (ARRAY['unmatched'::text, 'matched'::text, 'missing_timestamp'::text, 'missing_source_url'::text])));
+alter table public.situasi_apify_items add constraint situasi_apify_items_source_category_check CHECK ((source_category = ANY (ARRAY['news'::text, 'social'::text, 'government'::text])));
+alter table public.situasi_ews add constraint situasi_ews_data_quality_check CHECK ((data_quality = ANY (ARRAY['sufficient'::text, 'insufficient'::text])));
+alter table public.situasi_ews add constraint situasi_ews_level_check CHECK ((level = ANY (ARRAY['Rendah'::text, 'Sedang'::text, 'Tinggi'::text, 'Kritis'::text])));
+alter table public.situasi_ews add constraint situasi_ews_risk_score_check CHECK (((risk_score IS NULL) OR ((risk_score >= 0) AND (risk_score <= 100))));
+alter table public.situasi_ews_history add constraint situasi_ews_history_status_check CHECK ((status = ANY (ARRAY['Baru'::text, 'Diterima'::text, 'Dalam Penanganan'::text, 'Dalam Pemantauan'::text, 'Selesai'::text])));
 alter table public.situasi_risk_profiles add constraint situasi_risk_details_array CHECK ((jsonb_typeof(risk_details) = 'array'::text));
 alter table public.situasi_risk_profiles add constraint situasi_risk_dimensions_array CHECK ((jsonb_typeof(dimensions) = 'array'::text));
 alter table public.situasi_risk_profiles add constraint situasi_risk_factors_array CHECK ((jsonb_typeof(factors) = 'array'::text));
-alter table public.situasi_risk_profiles add constraint situasi_risk_profiles_pkey PRIMARY KEY (topic_slug);
 alter table public.situasi_risk_profiles add constraint situasi_risk_profiles_quality_check CHECK ((data_quality = ANY (ARRAY['sufficient'::text, 'insufficient'::text])));
 alter table public.situasi_risk_profiles add constraint situasi_risk_profiles_score_check CHECK (((risk_score IS NULL) OR ((risk_score >= 0) AND (risk_score <= 100))));
-alter table public.situasi_risk_profiles add constraint situasi_risk_profiles_topic_slug_fkey FOREIGN KEY (topic_slug) REFERENCES situasi_system_findings(slug) ON DELETE CASCADE;
 alter table public.situasi_risk_profiles add constraint situasi_risk_warnings_array CHECK ((jsonb_typeof(warnings) = 'array'::text));
-alter table public.situasi_rss_ingestion_runs add constraint situasi_rss_ingestion_runs_pkey PRIMARY KEY (id);
 alter table public.situasi_rss_ingestion_runs add constraint situasi_rss_ingestion_runs_status_check CHECK ((status = ANY (ARRAY['running'::text, 'success'::text, 'partial'::text, 'failed'::text])));
-alter table public.situasi_sentiment_metrics add constraint situasi_sentiment_metrics_pkey PRIMARY KEY (id);
 alter table public.situasi_sentiment_metrics add constraint situasi_sentiment_percentage_check CHECK (((percentage IS NULL) OR ((percentage >= (0)::numeric) AND (percentage <= (100)::numeric))));
 alter table public.situasi_sentiment_metrics add constraint situasi_sentiment_value_check CHECK ((sentiment = ANY (ARRAY['Negatif'::text, 'Netral'::text, 'Positif'::text])));
 alter table public.situasi_system_findings add constraint situasi_findings_data_quality_check CHECK ((data_quality = ANY (ARRAY['sufficient'::text, 'insufficient'::text])));
 alter table public.situasi_system_findings add constraint situasi_system_findings_actor_count_check CHECK ((actor_count >= 0));
 alter table public.situasi_system_findings add constraint situasi_system_findings_metadata_check CHECK ((jsonb_typeof(metadata) = 'object'::text));
 alter table public.situasi_system_findings add constraint situasi_system_findings_narrative_count_check CHECK ((narrative_count >= 0));
-alter table public.situasi_system_findings add constraint situasi_system_findings_pkey PRIMARY KEY (slug);
 alter table public.situasi_system_findings add constraint situasi_system_findings_risk_check CHECK (((risk IS NULL) OR (risk = ANY (ARRAY['Rendah'::text, 'Sedang'::text, 'Tinggi'::text, 'Kritis'::text]))));
 alter table public.situasi_system_findings add constraint situasi_system_findings_volume_check CHECK ((volume >= 0));
-alter table public.situasi_topic_monitoring add constraint situasi_topic_monitoring_finding_slug_fkey FOREIGN KEY (finding_slug) REFERENCES situasi_system_findings(slug) ON UPDATE CASCADE ON DELETE CASCADE;
-alter table public.situasi_topic_monitoring add constraint situasi_topic_monitoring_finding_slug_key UNIQUE (finding_slug);
-alter table public.situasi_topic_monitoring add constraint situasi_topic_monitoring_pkey PRIMARY KEY (id);
 alter table public.situasi_topics add constraint situasi_topics_metadata_object CHECK ((jsonb_typeof(metadata) = 'object'::text));
-alter table public.situasi_topics add constraint situasi_topics_pkey PRIMARY KEY (slug);
 alter table public.situasi_topics add constraint situasi_topics_source_check CHECK ((source = ANY (ARRAY['Temuan Sistem'::text, 'Topik Pantauan'::text])));
-alter table public.situasi_trend_points add constraint situasi_trend_points_pkey PRIMARY KEY (id);
-alter table public.situasi_trend_points add constraint situasi_trend_points_topic_slug_period_date_key UNIQUE (topic_slug, period_date);
+alter table public.situasi_account_relations add constraint situasi_account_relations_username_fkey FOREIGN KEY (username) REFERENCES situasi_account_profiles(username) ON DELETE CASCADE;
+alter table public.situasi_account_uploads add constraint situasi_account_uploads_username_fkey FOREIGN KEY (username) REFERENCES situasi_account_profiles(username) ON DELETE CASCADE;
+alter table public.situasi_apify_items add constraint situasi_apify_items_run_id_fkey FOREIGN KEY (run_id) REFERENCES situasi_apify_ingestion_runs(id) ON DELETE SET NULL;
+alter table public.situasi_apify_items add constraint situasi_apify_items_topic_slug_fkey FOREIGN KEY (topic_slug) REFERENCES situasi_system_findings(slug) ON DELETE SET NULL;
+alter table public.situasi_ews add constraint situasi_ews_topic_slug_fkey FOREIGN KEY (topic_slug) REFERENCES situasi_system_findings(slug) ON DELETE CASCADE;
+alter table public.situasi_ews_history add constraint situasi_ews_history_ews_slug_fkey FOREIGN KEY (ews_slug) REFERENCES situasi_ews(slug) ON DELETE CASCADE;
+alter table public.situasi_manipulation_contents add constraint situasi_manipulation_contents_pattern_id_fkey FOREIGN KEY (pattern_id) REFERENCES situasi_manipulation_patterns(id) ON DELETE CASCADE;
+alter table public.situasi_risk_profiles add constraint situasi_risk_profiles_topic_slug_fkey FOREIGN KEY (topic_slug) REFERENCES situasi_system_findings(slug) ON DELETE CASCADE;
+alter table public.situasi_topic_monitoring add constraint situasi_topic_monitoring_finding_slug_fkey FOREIGN KEY (finding_slug) REFERENCES situasi_system_findings(slug) ON UPDATE CASCADE ON DELETE CASCADE;
 
 -- Non-constraint indexes from pg_indexes.
 

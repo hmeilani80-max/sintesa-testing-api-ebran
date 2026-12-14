@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import { SituationExtractionRunner } from "@/features/situasi/prompt-studio-runner";
 
 const db = supabase as any;
 
@@ -262,6 +263,7 @@ export function SituationPromptStudio() {
                 </article>;
               })}</div> : <p className="text-xs text-muted-foreground">Belum ada versi tersimpan. Ajukan draft pertama untuk memulai riwayat dan proses persetujuan.</p>}
             </section> : <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs text-muted-foreground">Tahap ini berjalan deterministik. Instruksinya bersifat dokumentasi dan tidak dapat diajukan sebagai prompt AI. Ini mencegah prompt mengubah filter atau perhitungan EWS.</div>}
+            {selected.id === "extract" && <SituationExtractionRunner />}
             <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/30 p-3 text-xs"><GitBranch className="size-4 shrink-0 text-primary" /><span className="font-medium">Tahap berikutnya:</span><span className="text-muted-foreground">{selected.next}</span><ArrowDown className="ml-auto size-4 text-muted-foreground" /></div>
             <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5"><strong className="flex items-center gap-2 font-semibold"><AlertCircle className="size-4" /> Batas implementasi saat ini</strong><p className="mt-1 text-muted-foreground">Versi prompt tersimpan sebagai usulan dan memiliki riwayat persetujuan. Integrasi pemanggilan prompt ke backend dilakukan bertahap; sebelum tahap AI diaktifkan, versi yang disetujui saja yang boleh dibaca backend. Tahap deterministik dan perhitungan EWS tidak diubah.</p></div>
           </div>

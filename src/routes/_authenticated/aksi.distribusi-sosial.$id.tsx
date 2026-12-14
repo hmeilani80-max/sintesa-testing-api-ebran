@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
+import { toast } from "sonner";
 import { ArrowLeft, Ban, Lock, Play, RotateCw, Send } from "lucide-react";
 
 import { PageShell } from "@/components/page-shell";
@@ -48,7 +49,7 @@ function DistributionDetail() {
       updatePost(c.id, postId, { exec: "Published", actual: data.publishedUrl, reason: "Dikonfirmasi oleh Meta Graph API" });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Publikasi Facebook gagal.";
-      updatePost(c.id, postId, { reason: message });
+      toast.error(message);
     } finally {
       setPublishingPostId(null);
     }

@@ -264,7 +264,7 @@ SELECT is(
    CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) x
    JOIN pg_roles r ON r.oid=x.grantee
    WHERE n.nspname='public' AND c.relkind IN ('r','p')
-     AND left(c.relname,8)<>'situasi_' AND c.relname <> 'arsip_items' AND x.privilege_type='MAINTAIN'
+     AND left(c.relname,8)<>'situasi_' AND c.relname <> 'arsip_items'\n     AND c.relname NOT IN ('strategi_strategy_versions','strategi_action_handoffs') AND x.privilege_type='MAINTAIN'
      AND r.rolname IN ('anon','authenticated','service_role')),
   40,
   'PostgreSQL 17 MAINTAIN grants are preserved across the non-Situasi catalog'

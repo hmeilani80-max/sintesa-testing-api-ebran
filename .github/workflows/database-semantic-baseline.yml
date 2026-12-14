@@ -63,6 +63,10 @@ jobs:
             /tmp/sintesa-semantic-baseline/supabase/tests/
           cp supabase/tests/situasi_policy_normalization.test.sql \
             /tmp/sintesa-semantic-baseline/supabase/tests/
+          cp supabase/tests/situasi_prompt_approval.test.sql \
+            /tmp/sintesa-semantic-baseline/supabase/tests/
+          cp supabase/tests/situasi_ai_extractions.test.sql \
+            /tmp/sintesa-semantic-baseline/supabase/tests/
 
       - name: Start fresh disposable Supabase stack (no app migrations)
         working-directory: /tmp/sintesa-semantic-baseline
@@ -97,6 +101,30 @@ jobs:
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/migrations/20261214050000_normalize_situasi_policy_names.sql"
 
+      - name: Apply Kalender & Tugas workspace migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file "$GITHUB_WORKSPACE/supabase/migrations/20261214060000_persist_aksi_task_workspace.sql"
+
+      - name: Apply News Distribution persistence migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file "$GITHUB_WORKSPACE/supabase/migrations/20261214070000_news_distribution_orders.sql"
+
+      - name: Apply private Arsip Storage policies to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file "$GITHUB_WORKSPACE/supabase/migrations/20261214080000_arsip_private_file_storage.sql"
+
       - name: Apply Strategi to Aksi handoff migration to disposable database
         env:
           PGPASSWORD: postgres
@@ -112,6 +140,22 @@ jobs:
           psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/migrations/20261216000000_arsip_items_persistence_upgrade.sql"
+
+      - name: Apply Situasi prompt version and approval migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file "$GITHUB_WORKSPACE/supabase/migrations/20261217000000_situasi_prompt_version_approval.sql"
+
+      - name: Apply Situasi AI extraction migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file "$GITHUB_WORKSPACE/supabase/migrations/20261218000000_situasi_ai_extractions.sql"
 
       - name: Run pgTAP catalog contract
         working-directory: /tmp/sintesa-semantic-baseline

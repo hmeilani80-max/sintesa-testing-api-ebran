@@ -184,8 +184,8 @@ function Dampak() {
               </div>)}
               <div className="rounded-md border border-border p-3">
                 <p className="text-xs text-muted-foreground">URL publikasi tercatat</p>
-                <p className="mt-1 text-lg font-semibold tabular-nums">{liveMetrics.publicationReferences.current.toLocaleString("id-ID")}</p>
-                <p className="text-[11px] text-muted-foreground">Pembanding: {liveMetrics.publicationReferences.baseline.toLocaleString("id-ID")}</p>
+                <p className="mt-1 text-lg font-semibold tabular-nums">{liveMetrics.publicationReferences.sourceAvailable ? liveMetrics.publicationReferences.current.toLocaleString("id-ID") : "—"}</p>
+                <p className="text-[11px] text-muted-foreground">Pembanding: {liveMetrics.publicationReferences.sourceAvailable ? liveMetrics.publicationReferences.baseline.toLocaleString("id-ID") : "—"}</p>
               </div>
             </div>
             <p className="mt-3 text-[11px] leading-5 text-muted-foreground">URL publikasi adalah referensi yang tersimpan pada record distribusi sosial, bukan angka impresi, jangkauan, engagement, atau bukti bahwa platform mengonfirmasi publikasi. Jika koneksi tabel distribusi belum tersedia, angka ini tidak dihitung.</p>

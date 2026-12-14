@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { generateProductionContent } from "./ai-writer.functions";
 import { generateSocialCaption } from "./social-ai.functions";
 import { loadSocialCampaigns, persistSocialCampaigns } from "./social-campaigns.repository";
+import { loadNewsOrders, persistNewsOrder } from "./news-orders.repository";
 import { getLumaInfographicStatus, startLumaInfographic } from "./luma.functions";
 import { saveProductionItem } from "./production.functions";
 
@@ -168,6 +169,9 @@ export function AksiProvider({ children }: { children: ReactNode }) {
   const { productions, campaigns, orders, accounts, log } = cloud;
   const [databaseReady, setDatabaseReady] = useState(false);
   const [campaignsRelationalReady, setCampaignsRelationalReady] = useState(false);
+  const [newsOrdersRelationalReady, setNewsOrdersRelationalReady] = useState(false);
+  const newsOrderSyncInFlight = useRef(false);
+  const pendingNewsOrders = useRef<NewsOrder[] | null>(null);
   const campaignSyncInFlight = useRef(false);
   const pendingCampaignSync = useRef<{ campaigns: Campaign[]; accounts: SocialAccount[] } | null>(null);
   const productionsRef = useRef(productions);
@@ -287,6 +291,49 @@ export function AksiProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [campaigns, accounts, campaignsRelationalReady]);
 
+  // Restore relational News orders before enabling persistence; an empty table stays empty.
+  useEffect(() => {
+    let cancelled = false;
+    async function loadOrders() {
+      try {
+        const restored = await loadNewsOrders();
+        if (cancelled) return;
+        setOrders(restored);
+        setNewsOrdersRelationalReady(true);
+      } catch (error) {
+        if (cancelled) return;
+        console.error("[Distribusi News] Gagal memuat order relasional.", error);
+      }
+    }
+    void loadOrders();
+    return () => { cancelled = true; };
+  }, []);
+
+  // Persist every News order mutation and drain updates in order to avoid stale writes.
+  useEffect(() => {
+    if (!newsOrdersRelationalReady) return;
+    pendingNewsOrders.current = orders;
+    if (newsOrderSyncInFlight.current) return;
+    const timer = setTimeout(() => {
+      if (newsOrderSyncInFlight.current) return;
+      newsOrderSyncInFlight.current = true;
+      void (async () => {
+        try {
+          while (pendingNewsOrders.current) {
+            const latest = pendingNewsOrders.current;
+            pendingNewsOrders.current = null;
+            for (const order of latest) await persistNewsOrder(order);
+          }
+        } catch (error: unknown) {
+          console.error("[Distribusi News] Gagal menyimpan order relasional.", error);
+          toast.error("Perubahan Distribusi News gagal disimpan. Periksa koneksi dan akses database.");
+        } finally {
+          newsOrderSyncInFlight.current = false;
+        }
+      })();
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [orders, newsOrdersRelationalReady]);
   // Poll Luma jobs independently from unrelated dashboard state updates.
   useEffect(() => {
     const timer = setInterval(() => {
@@ -787,7 +834,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
         })),
 
       createOrder: ({ channels, ...order }) => {
-        const id = `DN-${String(13 + orders.length - 2).padStart(3, "0")}`;
+        const id = `DN-${Date.now().toString(36).toUpperCase()}`;
 
         const resolved: ChannelOrder[] = channels.map((channel) =>
           typeof channel === "string"

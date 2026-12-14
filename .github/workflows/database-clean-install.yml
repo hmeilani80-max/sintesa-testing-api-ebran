@@ -40,6 +40,34 @@ jobs:
         with:
           version: 3.4.0
 
+      - name: Prepare isolated Supabase ports
+        if: steps.baseline.outputs.ready == 'true'
+        shell: bash
+        run: |
+          base_port=$((46000 + (GITHUB_RUN_ID % 900) * 10))
+          cat > supabase/config.toml <<EOF
+          project_id = "sintesa-clean-${GITHUB_RUN_ID}"
+
+          [api]
+          port = $((base_port + 1))
+
+          [db]
+          port = $((base_port + 2))
+          shadow_port = $base_port
+
+          [studio]
+          port = $((base_port + 3))
+
+          [local_smtp]
+          port = $((base_port + 4))
+
+          [analytics]
+          port = $((base_port + 7))
+
+          [db.pooler]
+          port = $((base_port + 9))
+          EOF
+
       - name: Start disposable local Supabase stack
         if: steps.baseline.outputs.ready == 'true'
         run: supabase start

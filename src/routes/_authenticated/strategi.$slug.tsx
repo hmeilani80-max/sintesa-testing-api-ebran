@@ -14,6 +14,7 @@ import { BahanTanggapanPanel, StatusBadge } from "@/features/strategi/components
 import { approachPlatforms, useStrategies } from "@/features/strategi/context";
 import { channelRoles, getActionPlan, getChannelApproach, getStrategyContext, scenarios, type ChannelApproach } from "@/features/strategi/data";
 import { cn } from "@/lib/utils";
+import { StrategyPromptStudio } from "@/features/strategi/prompt-studio";
 import { supabase } from "@/integrations/supabase/client";
 
 type StrategyObservation = {
@@ -200,7 +201,7 @@ function StrategyDetail() {
       </header>
 
       <Tabs value={tab} onValueChange={setTab} className="mt-5">
-        <TabsList className="h-auto flex-wrap"><TabsTrigger value="ringkasan">Ringkasan</TabsTrigger><TabsTrigger value="kajian">Kajian & Sumber</TabsTrigger><TabsTrigger value="rencana">Rekomendasi & Rencana</TabsTrigger></TabsList>
+        <TabsList className="h-auto flex-wrap"><TabsTrigger value="ringkasan">Ringkasan</TabsTrigger><TabsTrigger value="kajian">Kajian & Sumber</TabsTrigger><TabsTrigger value="rencana">Rekomendasi & Rencana</TabsTrigger><TabsTrigger value="prompt">Prompt Studio</TabsTrigger></TabsList>
 
         <TabsContent value="ringkasan" className="mt-5 space-y-4">
           <section className="rounded-lg border border-border bg-card p-4">
@@ -289,6 +290,11 @@ function StrategyDetail() {
             onSimpanArsip={() => toast.success("Tersimpan ke Arsip (simulasi)")}
           />
         </TabsContent>
+        <TabsContent value="prompt" className="mt-5"><StrategyPromptStudio strategySnapshot={{
+          strategy: { slug: strategy.slug, title: strategy.title, objective: strategy.objective, context: strategy.context ?? null, audience: strategy.audience ?? null, region: strategy.region ?? null, platforms: strategy.platforms, approach },
+          situation: situation ? { slug: situation.slug, name: situation.name, description: situation.description, source: situation.source, risk: situation.risk } : null,
+          sourceObservations: observations.slice(0, 20).map((item) => ({ id: item.id, actor: item.actor, platform: item.platform, content: item.content?.slice(0, 1000) ?? null, narrative: item.narrative?.slice(0, 500) ?? null, sentiment: item.sentiment, region: item.region, observed_at: item.observed_at, source_url: item.source_url })),
+        }} /></TabsContent>
       </Tabs>
     </div>
   );

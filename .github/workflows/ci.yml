@@ -42,6 +42,12 @@ jobs:
           src/routes/_authenticated/aksi.produksi.index.tsx
           src/integrations/supabase/types.ts
           --rule 'prettier/prettier: off'
+      - name: Lint changed Strategi Prompt Studio files
+        run: >-
+          bunx eslint
+          src/features/strategi/prompt-studio.tsx
+          src/features/strategi/strategi-ai.functions.ts
+          --rule 'prettier/prettier: off'
       - name: Lint changed Kalender & Tugas files
         run: >-
           bunx eslint

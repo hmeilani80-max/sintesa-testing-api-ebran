@@ -104,9 +104,12 @@ INSERT INTO public.production_items (id, title, output_type, output_family, brie
 VALUES (
   'PRD-HOF-001', 'HOF Production', 'News Article', 'News',
   '{}'::jsonb, '{}'::jsonb,
-  '{"id":"PRD-HOF-001","handoffId":"'
-  || (SELECT id::text FROM public.strategi_action_handoffs WHERE strategy_id = (SELECT id FROM public.strategi_strategies WHERE slug = 'hof-strategy') LIMIT 1)
-  || '","strategyVersion":2,"sourceTaskIds":["task-news"]}'::jsonb
+  jsonb_build_object(
+    'id', 'PRD-HOF-001',
+    'handoffId', (SELECT id FROM public.strategi_action_handoffs WHERE strategy_id = (SELECT id FROM public.strategi_strategies WHERE slug = 'hof-strategy') LIMIT 1),
+    'strategyVersion', 2,
+    'sourceTaskIds', jsonb_build_array('task-news')
+  )
 );
 SELECT is(
   (SELECT strategy_version FROM public.production_items WHERE id = 'PRD-HOF-001'),

@@ -33,27 +33,30 @@ jobs:
         run: |
           mkdir -p /tmp/sintesa-semantic-baseline/supabase/migrations
           mkdir -p /tmp/sintesa-semantic-baseline/supabase/tests
-          cat > /tmp/sintesa-semantic-baseline/supabase/config.toml <<'EOF'
-          project_id = "sintesa-semantic-baseline"
+          base_port=$((56000 + (GITHUB_RUN_ID % 1000) * 10))
+          db_port=$((base_port + 2))
+          echo "SINTESA_DB_PORT=$db_port" >> "$GITHUB_ENV"
+          cat > /tmp/sintesa-semantic-baseline/supabase/config.toml <<EOF
+          project_id = "sintesa-semantic-${GITHUB_RUN_ID}"
 
           [api]
-          port = 55321
+          port = $((base_port + 1))
 
           [db]
-          port = 55322
-          shadow_port = 55320
+          port = $db_port
+          shadow_port = $base_port
 
           [studio]
-          port = 55323
+          port = $((base_port + 3))
 
           [local_smtp]
-          port = 55324
+          port = $((base_port + 4))
 
           [analytics]
-          port = 55327
+          port = $((base_port + 7))
 
           [db.pooler]
-          port = 55329
+          port = $((base_port + 9))
           EOF
           cp supabase/tests/clean_install_contract.test.sql \
             /tmp/sintesa-semantic-baseline/supabase/tests/
@@ -83,7 +86,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:${SINTESA_DB_PORT}/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/docs/database/reconstruction/sintesa_39_table_clean_install_baseline.semantic.sql"
 
@@ -91,7 +94,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:${SINTESA_DB_PORT}/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/fixtures/situasi_policy_legacy_state.sql"
 
@@ -99,7 +102,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:${SINTESA_DB_PORT}/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/migrations/20261214050000_normalize_situasi_policy_names.sql"
 
@@ -107,7 +110,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:${SINTESA_DB_PORT}/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/migrations/20261214060000_persist_aksi_task_workspace.sql"
 
@@ -115,7 +118,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:${SINTESA_DB_PORT}/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/migrations/20261214070000_news_distribution_orders.sql"
 
@@ -123,7 +126,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:${SINTESA_DB_PORT}/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/migrations/20261214080000_arsip_private_file_storage.sql"
 
@@ -131,7 +134,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:${SINTESA_DB_PORT}/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/migrations/20261215000100_versioned_strategi_action_handoffs.sql"
 
@@ -139,7 +142,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:${SINTESA_DB_PORT}/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/migrations/20261216000000_arsip_items_persistence_upgrade.sql"
 
@@ -147,7 +150,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:${SINTESA_DB_PORT}/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/migrations/20261217000000_situasi_prompt_version_approval.sql"
 
@@ -155,7 +158,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:${SINTESA_DB_PORT}/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/migrations/20261218000000_situasi_ai_extractions.sql"
 
@@ -163,7 +166,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:${SINTESA_DB_PORT}/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/migrations/20261219000000_strategi_prompt_version_approval.sql"
 

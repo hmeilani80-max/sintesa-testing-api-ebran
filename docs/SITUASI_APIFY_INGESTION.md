@@ -1,7 +1,7 @@
 # Situasi Apify Ingestion
 
-## Current rollout: scheduled Google News collection
-The deployed Edge Function and GitHub Actions workflow are restricted to `news` / `mastertools/google-news-scraper`; social and government Actors are not started. GitHub Actions invokes the collector every 3 hours and supports manual dispatch. Each scheduled run generates 234 Google News search feeds: six approved monitoring categories × (Indonesia national + 38 provinces). The six category slugs are `dinamika-politik-pemerintahan`, `ekonomi-stabilitas-harga`, `ketenagakerjaan-hubungan-industrial`, `kesehatan-publik-wabah`, `keamanan-konflik-sosial`, and `infrastruktur-transportasi`.
+## Current rollout: scheduled News + manually dispatched configured Actors
+GitHub Actions invokes the Google News collector every 3 hours. Manual dispatch can select `news`, `social`, or `government` plus an Actor ID already present in `APIFY_SITUASI_ACTORS`. Social/government Actors are deliberately not scheduled automatically: first confirm the exact Actor input/output schema, current pricing, source permissions, and a separately approved capped run. The backend enforces a maximum USD 0.50 charge per Actor run. Each scheduled run generates 234 Google News search feeds: six approved monitoring categories × (Indonesia national + 38 provinces). The six category slugs are `dinamika-politik-pemerintahan`, `ekonomi-stabilitas-harga`, `ketenagakerjaan-hubungan-industrial`, `kesehatan-publik-wabah`, `keamanan-konflik-sosial`, and `infrastruktur-transportasi`.
 
 Each feed is built from the category name and its configured keywords, grouped with Google News `OR` operators. To keep the expected collection within the existing USD 0.50 per-run charge ceiling, the Actor is limited to one article per feed (up to 234 results before deduplication), the Indonesia edition (`country: ID`, `language: id`), a one-day period, newest-first sorting, real publisher URLs, and no full-article extraction. The ingestion limit is 500 rows. This is broad geographic/category coverage with intentionally shallow per-feed sampling; it does not guarantee every relevant article is returned. Review observed item counts and Apify charges after scheduled runs before increasing per-feed depth or frequency.
 
@@ -248,7 +248,7 @@ This pipeline collects public web evidence for three configurable categories: ne
   A category accepts one Actor object or an array. Actor IDs may be written as Apify Store `owner/actor` slugs; the backend converts them to the API's `owner~actor` form. For an Actor that accepts an array of search phrases, set `queryField` to that input field. The function then adds nationwide and province-specific searches for existing Situasi findings.
 - `SITUASI_APIFY_INGEST_SECRET`: long random shared secret used only by GitHub Actions and the Edge Function.
 - Optional `APIFY_MAX_ITEMS`: maximum dataset items per Actor run (default 30, hard maximum 500).
-- Optional `APIFY_MAX_TOTAL_CHARGE_USD`: per Actor run spend ceiling (default and enforced minimum USD 0.50, hard maximum USD 25). The initial TikTok run was rejected because USD 0.10 is below that Actor's minimum.
+- Optional `APIFY_MAX_TOTAL_CHARGE_USD`: per Actor run spend ceiling. The backend clamps this value to a hard maximum of USD 0.50 per run; if a selected Actor requires a higher minimum, the run must fail and the Actor must not be used under this budget.
 - Optional `APIFY_MAX_CONCURRENT_RUNS`: account-wide active Actor run ceiling (default and hard maximum 5). The function checks Apify account runs before launching new Actors and defers queued Actors when all slots are occupied. Existing runs are polled on later invocations.
 
 ## GitHub Actions secret
@@ -264,13 +264,13 @@ Add `SITUASI_APIFY_INGEST_SECRET` to repository Actions secrets with exactly the
 - Runs are asynchronous. If an Actor is still running after 30 seconds, the next scheduled invocation polls its run ID and processes its dataset after it succeeds. Actor starts are serialized through a queue and guarded by the Apify account-wide active-run count; no more than five Actor runs are launched concurrently by this pipeline.
 
 ## Actor selection
-The current scheduled workflow executes only the Google News collector described above. Do not add or enable another Actor until its input and output schemas, price, and a single test run have been verified. For later stages, choose Actors in Apify Store that you are licensed and permitted to use. Confirm their current input schema, output fields, platform terms, rate limits, and pricing before adding them to `APIFY_SITUASI_ACTORS`. For national and all-province coverage, include countrywide searches and province-specific search terms or official provincial URLs in each Actor's own input. Avoid private-account scraping, login bypass, or collection of sensitive personal data.
+The scheduled workflow executes only Google News. Manual dispatch accepts a category and exact Actor ID from `APIFY_SITUASI_ACTORS`. For non-News Actors, `queryField` must name an array in the configured `input`; the backend appends topic terms expanded across Indonesia and the 38 provinces, capped by `maxQueries` (default 100). Actors without `queryField` receive the configured input unchanged. The backend does not verify an Actor's proprietary schema or pricing; inspect those first. A configured Actor is not considered operational until a separately approved test run confirms its dataset shape and ingestion behavior. For later stages, choose Actors in Apify Store that you are licensed and permitted to use. Confirm their current input schema, output fields, platform terms, rate limits, and pricing before adding them to `APIFY_SITUASI_ACTORS`. For national and all-province coverage, include countrywide searches and province-specific search terms or official provincial URLs in each Actor's own input. Avoid private-account scraping, login bypass, or collection of sensitive personal data.
 
 ## Trigger and monitoring
 GitHub Actions runs every 3 hours and supports manual dispatch:
 `https://github.com/hmeilani80-max/sintesa-testing-api-ebran/actions/workflows/situasi-apify-ingestion.yml`
 
-The authenticated Situasi > Sumber Data page reads run history and collected items from Supabase.
+For manual dispatch, open Actions → Situasi Apify Ingestion → Run workflow, select the category, enter the exact Actor ID from `APIFY_SITUASI_ACTORS`, and optionally provide a completed Apify Run ID to import without starting a new Actor. The authenticated Situasi > Sumber Data page reads run history and collected items from Supabase.
 
 
 ## Official provincial portal references

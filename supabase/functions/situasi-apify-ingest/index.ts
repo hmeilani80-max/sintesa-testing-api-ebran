@@ -175,9 +175,12 @@ function buildActorInput(config: ActorConfig, topics: Topic[], category: Categor
   const terms = topics.flatMap((topic) => [topic.name, ...(topic.keywords ?? [])])
     .map((term) => term.trim()).filter(Boolean);
   const locations = ["Indonesia", ...INDONESIA_PROVINCES];
+  const generatedQueries = field === "hashtags"
+    ? terms.map((term) => `#${term.toLocaleLowerCase("id-ID").replace(/[^a-z0-9]/g, "")}`)
+    : terms.flatMap((term) => locations.map((location) => `${term} ${location}`));
   const expanded = [...new Set([
     ...(config.input[field] as unknown[]).filter((value): value is string => typeof value === "string" && value.trim().length > 0),
-    ...terms.flatMap((term) => locations.map((location) => `${term} ${location}`)),
+    ...generatedQueries,
   ])].slice(0, Math.min(500, Math.max(1, config.maxQueries ?? 100)));
   return { ...config.input, [field]: expanded };
 }

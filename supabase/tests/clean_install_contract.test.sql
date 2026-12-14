@@ -49,8 +49,8 @@ SELECT is(
   (SELECT count(*)::integer FROM pg_class c
    JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')),
-  40,
-  'public schema contains the 39 baseline tables plus the Arsip upgrade table'
+  45,
+  'public schema includes baseline, Arsip, handoff, and prompt governance tables'
 );
 
 SELECT ok(
@@ -99,8 +99,8 @@ SELECT is(
    JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
      AND left(c.relname, 8) = 'situasi_'),
-  22,
-  'Situasi schema contains exactly the 22 catalog-reconciled tables'
+  25,
+  'Situasi schema contains baseline tables plus prompt governance tables'
 );
 
 SELECT is(
@@ -108,8 +108,8 @@ SELECT is(
    JOIN pg_class t ON t.oid = c.conrelid
    JOIN pg_namespace n ON n.oid = t.relnamespace
    WHERE n.nspname = 'public' AND left(t.relname, 8) = 'situasi_'),
-  60,
-  'Situasi constraints match the production catalog inventory'
+  79,
+  'Situasi constraints include prompt version and approval constraints'
 );
 
 SELECT is(
@@ -164,13 +164,15 @@ SELECT is(
 -- excluded here and asserted separately by strategy_handoff_contract.test.sql.
 SELECT is(
   (SELECT count(*)::integer FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-   WHERE n.nspname='public' AND c.relkind IN ('r','p') AND left(c.relname,8)<>'situasi_' AND c.relname <> 'arsip_items'),
+   WHERE n.nspname='public' AND c.relkind IN ('r','p') AND left(c.relname,8)<>'situasi_' AND c.relname <> 'arsip_items'
+     AND c.relname NOT IN ('strategi_strategy_versions','strategi_action_handoffs')),
   17,
   'non-Situasi schema contains exactly 17 catalog-reconciled tables'
 );
 SELECT is(
   (SELECT count(*)::integer FROM information_schema.columns
    WHERE table_schema='public' AND left(table_name,8)<>'situasi_' AND table_name <> 'arsip_items'
+     AND table_name NOT IN ('strategi_strategy_versions','strategi_action_handoffs')
      AND NOT (table_name='strategi_action_handoffs' AND column_name='idempotency_key')
      AND NOT (table_name='production_items' AND column_name IN
        ('handoff_id','strategy_version','source_task_ids'))),
@@ -181,6 +183,7 @@ SELECT is(
   (SELECT count(*)::integer FROM pg_constraint c
    JOIN pg_class t ON t.oid=c.conrelid JOIN pg_namespace n ON n.oid=t.relnamespace
    WHERE n.nspname='public' AND left(t.relname,8)<>'situasi_' AND t.relname <> 'arsip_items'
+     AND t.relname NOT IN ('strategi_strategy_versions','strategi_action_handoffs')
      AND c.conname NOT IN ('strategi_action_handoffs_idempotency_key_uidx',
        'production_items_handoff_id_fkey','production_items_source_task_ids_check',
        'production_items_strategy_version_check')),
@@ -190,6 +193,7 @@ SELECT is(
 SELECT is(
   (SELECT count(*)::integer FROM pg_indexes
    WHERE schemaname='public' AND left(tablename,8)<>'situasi_' AND tablename <> 'arsip_items'
+     AND tablename NOT IN ('strategi_strategy_versions','strategi_action_handoffs')
      AND indexname NOT IN ('strategi_action_handoffs_idempotency_key_uidx',
        'production_items_handoff_output_uidx')),
   45,
@@ -197,7 +201,8 @@ SELECT is(
 );
 SELECT is(
   (SELECT count(*)::integer FROM pg_policies
-   WHERE schemaname='public' AND left(tablename,8)<>'situasi_' AND tablename <> 'arsip_items'),
+   WHERE schemaname='public' AND left(tablename,8)<>'situasi_' AND tablename <> 'arsip_items'
+     AND tablename NOT IN ('strategi_strategy_versions','strategi_action_handoffs')),
   37,
   'non-Situasi RLS policies match the production catalog'
 );
@@ -206,16 +211,17 @@ SELECT is(
    WHERE n.nspname='public' AND p.prokind IN ('f','p')
      AND p.proname NOT IN ('refresh_situasi_ews_for_topic','handle_situasi_observation_ews',
        'clear_stale_situasi_finding_risk','ingest_situasi_rss_observation','ingest_situasi_apify_observation',
-       'persist_strategi_strategy','persist_strategi_handoff','sync_production_handoff_provenance')),
-  2,
+       'persist_strategi_strategy','persist_strategi_handoff','sync_production_handoff_provenance',
+       'situasi_submit_prompt_version','situasi_review_prompt_version')),
+  3,
   'non-Situasi functions and RPCs match the production catalog'
 );
 SELECT is(
   (SELECT count(*)::integer FROM information_schema.triggers
    WHERE trigger_schema='public' AND left(event_object_table,8)<>'situasi_'
      AND trigger_name <> 'production_items_sync_handoff_provenance'),
-  0,
-  'canonical baseline has no non-Situasi trigger; HOF trigger is tested separately'
+  1,
+  'the News distribution updated_at trigger is present; HOF trigger is tested separately'
 );
 SELECT is(
   (SELECT count(*)::integer FROM pg_publication_tables
@@ -264,7 +270,8 @@ SELECT is(
    CROSS JOIN LATERAL aclexplode(coalesce(c.relacl,acldefault('r',c.relowner))) x
    JOIN pg_roles r ON r.oid=x.grantee
    WHERE n.nspname='public' AND c.relkind IN ('r','p')
-     AND left(c.relname,8)<>'situasi_' AND c.relname <> 'arsip_items' AND x.privilege_type='MAINTAIN'
+     AND left(c.relname,8)<>'situasi_' AND c.relname <> 'arsip_items'
+     AND c.relname NOT IN ('strategi_strategy_versions','strategi_action_handoffs') AND x.privilege_type='MAINTAIN'
      AND r.rolname IN ('anon','authenticated','service_role')),
   40,
   'PostgreSQL 17 MAINTAIN grants are preserved across the non-Situasi catalog'

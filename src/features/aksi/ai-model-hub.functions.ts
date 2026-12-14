@@ -70,13 +70,18 @@ export const verifyAiProvider = createServerFn({ method: "POST" })
       } else if (data.provider === "Grok") {
         response = await fetch("https://api.x.ai/v1/models", { headers: { Authorization: "Bearer " + apiKey }, signal: AbortSignal.timeout(12000) });
       } else {
-        // Luma verification intentionally creates a tiny real test image job; this may consume quota.
-        response = await fetch("https://api.lumalabs.ai/dream-machine/v1/generations/image", {
-          method: "POST",
-          headers: { Accept: "application/json", Authorization: "Bearer " + apiKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ generation_type: "image", model: data.model, prompt: "Minimal abstract teal and navy geometric test image, no text, no logos.", aspect_ratio: "9:16", format: "jpg", sync: false }),
-          signal: AbortSignal.timeout(15000),
-        });
+        // Do not create a billable generation job during a connection check.
+        // Luma is marked as configured but requires an explicit, separately approved generation test.
+        return {
+          ok: false,
+          connectionOk: false,
+          provider: data.provider,
+          model: data.model,
+          family: data.family,
+          outputType: data.outputType,
+          status: "generation-test-required",
+          message: "Secret Luma tersedia, tetapi verifikasi endpoint tanpa biaya belum dikonfirmasi. Tidak ada job generasi yang dibuat dan provider belum dinyatakan aktif.",
+        };
       }
 
       if (!response.ok) {

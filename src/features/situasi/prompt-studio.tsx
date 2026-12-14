@@ -141,7 +141,7 @@ export function SituationPromptStudio() {
             <div className="relative mt-3"><Search className="absolute left-3 top-2.5 size-4 text-muted-foreground" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari tahap / status…" className="pl-9" /></div>
           </div>
           <div className="max-h-[680px] space-y-1 overflow-y-auto p-2">
-            {visibleStages.map((stage, index) => (
+            {visibleStages.map((stage) => (
               <button key={stage.id} type="button" onClick={() => setSelectedId(stage.id)} className={cn("w-full rounded-lg border p-3 text-left transition-colors", selectedId === stage.id ? "border-primary bg-primary/5" : "border-transparent hover:border-border hover:bg-background")}>
                 <div className="flex items-start justify-between gap-2"><span className="text-xs font-semibold leading-5">{stage.name}</span>{selectedId === stage.id && <ChevronRight className="mt-0.5 size-4 shrink-0 text-primary" />}</div>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5"><Badge variant="secondary" className="text-[10px]">{stage.group}</Badge><span className={cn("text-[10px]", stage.status === "Aktif deterministik" ? "text-emerald-600" : "text-amber-600")}>{stage.status}</span></div>

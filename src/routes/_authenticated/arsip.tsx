@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useArsip } from "@/features/arsip/context";
+import { createArsipDownloadUrl } from "@/features/arsip/repository";
 import { analyzeFieldReport, buildFieldReportItem, COMPLIANCE, JENIS, KLASIFIKASI, MODUL, PROVENANCE, search, suggestForUpload, type AiFieldAnalysis, type ArsipItem, type Filters, type Jenis, type Klasifikasi, type VerificationFinding } from "@/features/arsip/data";
 
 export const Route = createFileRoute("/_authenticated/arsip")({
@@ -51,6 +52,14 @@ function SourceLink({ item, children }: { item: ArsipItem; children: ReactNode }
 
 function Arsip() {
   const { items, addItem } = useArsip();
+  const downloadItem = async (item: ArsipItem) => {
+    try {
+      const url = await createArsipDownloadUrl(item);
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unduhan gagal.");
+    }
+  };
   const [query, setQuery] = useState("");
   const [f, setF] = useState<Filters>(ALL);
   const [open, setOpen] = useState<ArsipItem | null>(null);
@@ -99,7 +108,7 @@ function Arsip() {
                 <div className="mt-3 flex flex-wrap gap-2 text-xs">
                   <Button size="sm" variant="secondary" onClick={() => setOpen(i)}>Buka</Button>
                   {i.modul !== "Upload Manual" && <Button size="sm" variant="ghost" asChild><SourceLink item={i}>Lihat Sumber</SourceLink></Button>}
-                  {i.downloadable && i.canAccess && <Button size="sm" variant="ghost" onClick={() => toast.success(`Unduhan ${i.title} ${i.version} disimulasikan`)}><Download />Download</Button>}
+                  {i.downloadable && i.canAccess && <Button size="sm" variant="ghost" onClick={() => void downloadItem(i)}><Download />Download</Button>}
                 </div>
               </article>
             ))}
@@ -147,7 +156,7 @@ function Arsip() {
       {open && <DetailDialog item={open} items={items} onOpen={setOpen} onClose={() => setOpen(null)} />}
       <ChoiceDialog open={choice} onClose={() => setChoice(false)}
         onPick={(c) => { setChoice(false); if (c === "field") setFieldReport(true); else setUpload(c === "dataset" ? "Dataset" : "Dokumen"); }} />
-      <UploadDialog open={!!upload} initialJenis={upload ?? "Dokumen"} onClose={() => setUpload(null)} onSave={async (it) => { try { await addItem(it); setUpload(null); toast.success("Tersimpan permanen di Arsip"); } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal menyimpan Arsip"); } }} />
+      <UploadDialog open={!!upload} initialJenis={upload ?? "Dokumen"} onClose={() => setUpload(null)} onSave={async (it, file) => { try { await addItem(it, file); setUpload(null); toast.success(file ? "File dan metadata tersimpan di Arsip" : "Metadata tersimpan permanen di Arsip"); } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal menyimpan Arsip"); } }} />
       <FieldReportDialog open={fieldReport} onClose={() => setFieldReport(false)} onSave={async (it) => { try { await addItem(it); setFieldReport(false); toast.success("Laporan lapangan tersimpan permanen di Arsip"); } catch (error) { toast.error(error instanceof Error ? error.message : "Gagal menyimpan laporan lapangan"); } }} />
     </PageShell>
   );
@@ -269,10 +278,11 @@ function DetailDialog({ item, items, onOpen, onClose }: { item: ArsipItem; items
   );
 }
 
-function UploadDialog({ open, initialJenis, onClose, onSave }: { open: boolean; initialJenis: Jenis; onClose: () => void; onSave: (i: ArsipItem) => void }) {
+function UploadDialog({ open, initialJenis, onClose, onSave }: { open: boolean; initialJenis: Jenis; onClose: () => void; onSave: (i: ArsipItem, file?: File) => void }) {
   const empty = { file: "", title: "", jenis: initialJenis, owner: "", klas: "Internal" as Klasifikasi, tags: "", desc: "" };
   const [d, setD] = useState(empty);
   const [confirmRel, setConfirmRel] = useState(true);
+  const [selectedFile, setSelectedFile] = useState<File | undefined>();
   const s = suggestForUpload(`${d.title} ${d.desc}`);
   const save = () => {
     const tags = d.tags ? d.tags.split(",").map((t) => t.trim()).filter(Boolean) : s.tags;
@@ -281,16 +291,17 @@ function UploadDialog({ open, initialJenis, onClose, onSave }: { open: boolean; 
       created: "9 Okt 2026", updated: "9 Okt 2026", version: "v1", klasifikasi: d.klas, retention: "Simpan 5 tahun", access: ["Direktorat terkait"], canAccess: true, downloadable: true,
       tags, snippet: d.desc || s.summary, content: `${d.title} ${d.desc} ${tags.join(" ")}`, preview: "dokumen",
       related: confirmRel && s.related.length ? ["ARS-001", "ARS-002"] : [],
-      versions: [{ v: "v1", label: "Diunggah", at: "9 Okt · sekarang", note: d.file }], activity: [{ who: d.owner || "Pengguna", what: "Dokumen diunggah", at: "9 Okt · sekarang", v: "v1" }],
-    });
+      versions: [{ v: "v1", label: "Diunggah", at: "sekarang", note: selectedFile?.name ?? "Metadata diunggah" }], activity: [{ who: d.owner || "Pengguna", what: "Dokumen diunggah", at: "sekarang", v: "v1" }],
+    }, selectedFile);
     setD(empty);
+    setSelectedFile(undefined);
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader><DialogTitle>{initialJenis === "Dataset" ? "Unggah Dataset" : "Unggah Dokumen"}</DialogTitle><DialogDescription>Unggah {initialJenis === "Dataset" ? "dataset" : "dokumen"} resmi/manual ke repository.</DialogDescription></DialogHeader>
         <div className="grid gap-3 text-xs">
-          <div className="grid gap-1"><Label htmlFor="up-file">File</Label><Input id="up-file" type="file" onChange={(e) => setD({ ...d, file: e.target.files?.[0]?.name ?? "", title: d.title || (e.target.files?.[0]?.name.replace(/\.[^.]+$/, "") ?? "") })} /></div>
+          <div className="grid gap-1"><Label htmlFor="up-file">File</Label><Input id="up-file" type="file" onChange={(e) => { const file = e.target.files?.[0]; setSelectedFile(file); setD({ ...d, file: file?.name ?? "", title: d.title || (file?.name.replace(/\.[^.]+$/, "") ?? "") }); }} /></div>
           <div className="grid gap-1"><Label htmlFor="up-title">Judul</Label><Input id="up-title" value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} /></div>
           <div className="grid grid-cols-2 gap-2">
             <div className="grid gap-1"><Label>Jenis</Label><Select value={d.jenis} onValueChange={(v) => setD({ ...d, jenis: v as Jenis })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{JENIS.map((j) => <SelectItem key={j} value={j}>{j}</SelectItem>)}</SelectContent></Select></div>
@@ -304,7 +315,7 @@ function UploadDialog({ open, initialJenis, onClose, onSave }: { open: boolean; 
             <p className="mt-1 text-muted-foreground">{s.summary}</p>
             {s.related.length > 0 && <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={confirmRel} onChange={(e) => setConfirmRel(e.target.checked)} />Related to: {s.related.join(" · ")}</label>}
           </div>}
-          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={onClose}>Batal</Button><Button disabled={!d.title.trim()} onClick={save}>Simpan ke Arsip</Button></div>
+          <div className="flex justify-end gap-2"><Button variant="ghost" onClick={onClose}>Batal</Button><Button disabled={!d.title.trim() || !selectedFile} onClick={save}>Simpan File ke Arsip</Button></div>
         </div>
       </DialogContent>
     </Dialog>

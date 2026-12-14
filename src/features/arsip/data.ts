@@ -42,6 +42,9 @@ export type ArsipItem = {
   versions: Version[];
   activity: Activity[];
   verification?: Verification;
+  /** Private Supabase Storage object path for the original uploaded bytes. */
+  storagePath?: string;
+  originalFileName?: string;
 };
 
 const AUD = (who: string, what: string, at: string, v: string): Activity => ({ who, what, at, v });

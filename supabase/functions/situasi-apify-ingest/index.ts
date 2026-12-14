@@ -147,22 +147,39 @@ const GOOGLE_NEWS_TOPIC_SLUGS = [
   "infrastruktur-transportasi",
 ];
 
-function buildActorInput(config: ActorConfig, topics: Topic[]): Record<string, unknown> {
-  if (config.queryField?.trim() !== "queries") return config.input;
-  const selectedTopics = topics.filter((topic) => GOOGLE_NEWS_TOPIC_SLUGS.includes(topic.slug));
-  if (selectedTopics.length !== GOOGLE_NEWS_TOPIC_SLUGS.length) {
-    throw new Error("Taksonomi enam kategori Situasi belum lengkap; Google News tidak dijalankan.");
+function buildActorInput(config: ActorConfig, topics: Topic[], category: Category): Record<string, unknown> {
+  const field = config.queryField?.trim();
+  if (!field) return config.input;
+  if (!Array.isArray(config.input[field])) {
+    throw new Error(`Input Actor ${config.actorId} harus memiliki array pada field ${field}.`);
   }
+
+  if (field === "queries" && category === "news") {
+    const selectedTopics = topics.filter((topic) => GOOGLE_NEWS_TOPIC_SLUGS.includes(topic.slug));
+    if (selectedTopics.length !== GOOGLE_NEWS_TOPIC_SLUGS.length) {
+      throw new Error("Taksonomi enam kategori Situasi belum lengkap; Google News tidak dijalankan.");
+    }
+    const locations = ["Indonesia", ...INDONESIA_PROVINCES];
+    const queries = selectedTopics.flatMap((topic) => {
+      const terms = [...new Set([topic.name, ...(topic.keywords ?? [])].map((term) => term.trim()).filter(Boolean))].slice(0, 8);
+      const groupedTerms = terms.map((term) => term.includes(" ") ? `"${term}"` : term).join(" OR ");
+      return locations.map((location) => `(${groupedTerms}) ${location}`.slice(0, 500));
+    });
+    // 6 topics × (1 national + 38 provincial) = 234 feeds.
+    return { ...config.input, queries, maxArticles: 1, period: "1d", country: "ID", language: "id",
+      sortBy: "date", resolveUrls: true, fetchArticleText: false, onlyNew: false };
+  }
+
+  // For non-News Actors, expand the configured query field with Indonesian
+  // topic terms and province names, while preserving any owner-supplied seeds.
+  const terms = topics.flatMap((topic) => [topic.name, ...(topic.keywords ?? [])])
+    .map((term) => term.trim()).filter(Boolean);
   const locations = ["Indonesia", ...INDONESIA_PROVINCES];
-  const queries = selectedTopics.flatMap((topic) => {
-    const terms = [...new Set([topic.name, ...(topic.keywords ?? [])].map((term) => term.trim()).filter(Boolean))].slice(0, 8);
-    const groupedTerms = terms.map((term) => term.includes(" ") ? `"${term}"` : term).join(" OR ");
-    return locations.map((location) => `(${groupedTerms}) ${location}`.slice(0, 500));
-  });
-  // 6 topics × (1 national + 38 provincial) = 234 feeds.
-  // One article/feed keeps the expected output close to 234 articles and the run under its USD 0.50 cap.
-  return { ...config.input, queries, maxArticles: 1, period: "1d", country: "ID", language: "id",
-    sortBy: "date", resolveUrls: true, fetchArticleText: false, onlyNew: false };
+  const expanded = [...new Set([
+    ...(config.input[field] as unknown[]).filter((value): value is string => typeof value === "string" && value.trim().length > 0),
+    ...terms.flatMap((term) => locations.map((location) => `${term} ${location}`)),
+  ])].slice(0, Math.min(500, Math.max(1, config.maxQueries ?? 100)));
+  return { ...config.input, [field]: expanded };
 }
 function matchTopic(text: string, topics: Topic[]): Topic | null {
   const normalized = text.toLocaleLowerCase("id-ID");
@@ -290,7 +307,7 @@ async function processCategory(
     try {
       started = unwrapApifyData(await apify(apifyToken,
         `actors/${encodeURIComponent(apifyActorId(config.actorId))}/runs?waitForFinish=30&maxTotalChargeUsd=${maxCost}`,
-        "POST", buildActorInput(config, topics)));
+        "POST", buildActorInput(config, topics, category)));
     } catch (error) {
       await updateRun(base, serviceKey, String(log.id), {
         status: "failed",

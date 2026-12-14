@@ -5,6 +5,7 @@ type SocialPost = {
   user_id: string;
   campaign_id: string;
   account_key: string;
+  asset_id: string;
   platform: string;
   caption: string;
   execution_status: string;
@@ -70,7 +71,7 @@ Deno.serve(async (req: Request) => {
     const authUser = await authResponse.json() as { id?: string };
     if (!authUser.id) return json({ error: "Identitas pengguna tidak dapat diverifikasi." }, 401);
 
-    const query = new URLSearchParams({ id: `eq.${postId}`, user_id: `eq.${authUser.id}`, select: "id,user_id,campaign_id,account_key,platform,caption,execution_status,published_url,snapshot" });
+    const query = new URLSearchParams({ id: `eq.${postId}`, user_id: `eq.${authUser.id}`, select: "id,user_id,campaign_id,account_key,asset_id,platform,caption,execution_status,published_url,snapshot" });
     const posts = await rest<SocialPost[]>(supabaseUrl, serviceKey, `social_campaign_posts?${query.toString()}`);
     const post = posts[0];
     if (!post) return json({ error: "Post tidak ditemukan atau bukan milik pengguna yang sedang login." }, 404);
@@ -96,10 +97,18 @@ Deno.serve(async (req: Request) => {
     // The current adapter intentionally supports text-only Page posts.
     // Refuse known media payloads instead of silently dropping campaign assets.
     const snapshot = post.snapshot ?? {};
+    const assetQuery = new URLSearchParams({ id: `eq.${post.asset_id}`, select: "id,snapshot" });
+    const assets = await rest<Array<{ id: string; snapshot: { type?: string; content?: { assetUrl?: string } } }>>(
+      supabaseUrl, serviceKey, `production_items?${assetQuery.toString()}`,
+    );
+    const asset = assets[0];
+    if (!asset || asset.snapshot?.type !== "News Article" || asset.snapshot?.content?.assetUrl) {
+      return json({ error: "Adapter ini hanya menerima asset News Article tanpa lampiran media. Carousel, Infografis, Video, dan Audio memerlukan adapter media masing-masing." }, 422);
+    }
     const hasMedia = ["assetUrl", "mediaUrl", "imageUrl", "videoUrl", "media_url"].some((key) =>
       typeof snapshot[key] === "string" && Boolean((snapshot[key] as string).trim())
     );
-    if (hasMedia) return json({ error: "Post memiliki lampiran media. Adapter Facebook text-only tidak akan mengabaikan aset; gunakan adapter media setelah tersedia." }, 422);
+    if (hasMedia) return json({ error: "Post memiliki lampiran media. Adapter Facebook text-only tidak akan mengabaikan aset." }, 422);
 
     let accountMap: Record<string, MetaAccount>;
     try {

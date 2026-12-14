@@ -3,7 +3,7 @@
 -- Assertions only: no application data is inserted, updated, or deleted.
 
 BEGIN;
-SELECT plan(76);
+SELECT plan(77);
 
 SELECT ok(to_regclass('public.app_state') IS NOT NULL, 'app_state exists');
 SELECT ok(to_regclass('public.production_approval_events') IS NOT NULL, 'production_approval_events exists');
@@ -17,6 +17,7 @@ SELECT ok(to_regclass('public.situasi_account_uploads') IS NOT NULL, 'situasi_ac
 SELECT ok(to_regclass('public.situasi_actors') IS NOT NULL, 'situasi_actors exists');
 SELECT ok(to_regclass('public.situasi_apify_ingestion_runs') IS NOT NULL, 'situasi_apify_ingestion_runs exists');
 SELECT ok(to_regclass('public.situasi_apify_items') IS NOT NULL, 'situasi_apify_items exists');
+SELECT ok(to_regclass('public.situasi_ai_extractions') IS NOT NULL, 'situasi_ai_extractions exists');
 SELECT ok(to_regclass('public.situasi_clusters') IS NOT NULL, 'situasi_clusters exists');
 SELECT ok(to_regclass('public.situasi_comments') IS NOT NULL, 'situasi_comments exists');
 SELECT ok(to_regclass('public.situasi_ews') IS NOT NULL, 'situasi_ews exists');
@@ -49,8 +50,8 @@ SELECT is(
   (SELECT count(*)::integer FROM pg_class c
    JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')),
-  45,
-  'public schema includes baseline, Arsip, handoff, and prompt governance tables'
+  46,
+  'public schema includes baseline, Arsip, handoff, prompt governance, and extraction tables'
 );
 
 SELECT ok(
@@ -99,8 +100,8 @@ SELECT is(
    JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
      AND left(c.relname, 8) = 'situasi_'),
-  25,
-  'Situasi schema contains baseline tables plus prompt governance tables'
+  26,
+  'Situasi schema includes baseline tables, prompt governance, and AI extraction results'
 );
 
 SELECT is(
@@ -108,8 +109,8 @@ SELECT is(
    JOIN pg_class t ON t.oid = c.conrelid
    JOIN pg_namespace n ON n.oid = t.relnamespace
    WHERE n.nspname = 'public' AND left(t.relname, 8) = 'situasi_'),
-  79,
-  'Situasi constraints include prompt version and approval constraints'
+  90,
+  'Situasi constraints include prompt governance and AI extraction provenance constraints'
 );
 
 SELECT is(
@@ -119,8 +120,8 @@ SELECT is(
        SELECT 1 FROM pg_constraint c
        WHERE c.conindid = to_regclass('public.' || quote_ident(i.indexname))
      )),
-  30,
-  'Situasi non-constraint indexes match the production catalog inventory'
+  31,
+  'Situasi non-constraint indexes include the extraction source lookup index'
 );
 
 SELECT ok(to_regprocedure('public.refresh_situasi_ews_for_topic(text)') IS NOT NULL,
@@ -160,8 +161,10 @@ SELECT is(
 );
 
 
--- Non-Situasi production-baseline catalog contract. HOF-01..06 additions are
+-- Non-Situasi clean-install catalog contract. HOF-01..06 additions are
 -- excluded here and asserted separately by strategy_handoff_contract.test.sql.
+-- These counts describe the disposable migration chain, not a live-production
+-- parity assertion; production catalog reconciliation remains a separate task.
 SELECT is(
   (SELECT count(*)::integer FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
    WHERE n.nspname='public' AND c.relkind IN ('r','p') AND left(c.relname,8)<>'situasi_' AND c.relname <> 'arsip_items'
@@ -176,8 +179,8 @@ SELECT is(
      AND NOT (table_name='strategi_action_handoffs' AND column_name='idempotency_key')
      AND NOT (table_name='production_items' AND column_name IN
        ('handoff_id','strategy_version','source_task_ids'))),
-  180,
-  'non-Situasi columns match the production catalog'
+  173,
+  'non-Situasi columns match the clean-install migration chain'
 );
 SELECT is(
   (SELECT count(*)::integer FROM pg_constraint c
@@ -187,8 +190,8 @@ SELECT is(
      AND c.conname NOT IN ('strategi_action_handoffs_idempotency_key_uidx',
        'production_items_handoff_id_fkey','production_items_source_task_ids_check',
        'production_items_strategy_version_check')),
-  92,
-  'non-Situasi constraints match the production catalog'
+  86,
+  'non-Situasi constraints match the clean-install migration chain'
 );
 SELECT is(
   (SELECT count(*)::integer FROM pg_indexes
@@ -196,15 +199,15 @@ SELECT is(
      AND tablename NOT IN ('strategi_strategy_versions','strategi_action_handoffs')
      AND indexname NOT IN ('strategi_action_handoffs_idempotency_key_uidx',
        'production_items_handoff_output_uidx')),
-  45,
-  'non-Situasi indexes match the production catalog'
+  43,
+  'non-Situasi indexes match the clean-install migration chain'
 );
 SELECT is(
   (SELECT count(*)::integer FROM pg_policies
    WHERE schemaname='public' AND left(tablename,8)<>'situasi_' AND tablename <> 'arsip_items'
      AND tablename NOT IN ('strategi_strategy_versions','strategi_action_handoffs')),
-  37,
-  'non-Situasi RLS policies match the production catalog'
+  39,
+  'non-Situasi RLS policies match the clean-install migration chain'
 );
 SELECT is(
   (SELECT count(*)::integer FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace

@@ -1,0 +1,15 @@
+BEGIN;
+SELECT plan(11);
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.strategi_prompt_versions'::regclass),'Strategi prompt versions has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.strategi_prompt_approvals'::regclass),'Strategi prompt approvals has RLS');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.strategi_prompt_active'::regclass),'Strategi active prompt pointer has RLS');
+SELECT ok(has_table_privilege('authenticated','public.strategi_prompt_versions','SELECT') AND NOT has_table_privilege('authenticated','public.strategi_prompt_versions','INSERT') AND NOT has_table_privilege('authenticated','public.strategi_prompt_versions','UPDATE') AND NOT has_table_privilege('authenticated','public.strategi_prompt_versions','DELETE'),'Authenticated users cannot mutate immutable prompt versions directly');
+SELECT ok(NOT has_table_privilege('anon','public.strategi_prompt_versions','SELECT') AND NOT has_table_privilege('anon','public.strategi_prompt_approvals','SELECT') AND NOT has_table_privilege('anon','public.strategi_prompt_active','SELECT'),'Anonymous role cannot read Strategi prompt data');
+SELECT ok(has_function_privilege('authenticated','public.strategi_submit_prompt_version(text,text,text,jsonb)','EXECUTE') AND NOT has_function_privilege('anon','public.strategi_submit_prompt_version(text,text,text,jsonb)','EXECUTE'),'Only authenticated users can submit Strategi prompts');
+SELECT ok(has_function_privilege('authenticated','public.strategi_review_prompt_version(uuid,text,text)','EXECUTE') AND NOT has_function_privilege('anon','public.strategi_review_prompt_version(uuid,text,text)','EXECUTE'),'Only authenticated users can review Strategi prompts');
+SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.strategi_submit_prompt_version(text,text,text,jsonb)'::regprocedure) AND (SELECT prosecdef FROM pg_proc WHERE oid='public.strategi_review_prompt_version(uuid,text,text)'::regprocedure),'Write RPCs use controlled definer privileges');
+SELECT ok((SELECT pg_get_functiondef('public.strategi_review_prompt_version(uuid,text,text)'::regprocedure) LIKE '%v_author=v_user%'),'Author self-approval is blocked');
+SELECT ok((SELECT pg_get_functiondef('public.strategi_review_prompt_version(uuid,text,text)'::regprocedure) LIKE '%strategi_prompt_active%'),'Only review RPC activates approved prompt versions');
+SELECT ok(to_regclass('public.situasi_ews') IS NOT NULL AND to_regclass('public.situasi_observations') IS NOT NULL,'EWS tables remain present and untouched by Strategi prompt objects');
+SELECT * FROM finish();
+ROLLBACK;

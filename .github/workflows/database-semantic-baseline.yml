@@ -67,6 +67,8 @@ jobs:
             /tmp/sintesa-semantic-baseline/supabase/tests/
           cp supabase/tests/situasi_ai_extractions.test.sql \
             /tmp/sintesa-semantic-baseline/supabase/tests/
+          cp supabase/tests/strategi_prompt_approval.test.sql \\
+            /tmp/sintesa-semantic-baseline/supabase/tests/
 
       - name: Start fresh disposable Supabase stack (no app migrations)
         working-directory: /tmp/sintesa-semantic-baseline

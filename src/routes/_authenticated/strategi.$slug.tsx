@@ -14,6 +14,7 @@ import { BahanTanggapanPanel, StatusBadge } from "@/features/strategi/components
 import { approachPlatforms, useStrategies } from "@/features/strategi/context";
 import { channelRoles, getActionPlan, getChannelApproach, getStrategyContext, scenarios, type ChannelApproach } from "@/features/strategi/data";
 import { cn } from "@/lib/utils";
+import { StrategyPromptStudio } from "@/features/strategi/prompt-studio";
 import { supabase } from "@/integrations/supabase/client";
 
 type StrategyObservation = {
@@ -200,7 +201,7 @@ function StrategyDetail() {
       </header>
 
       <Tabs value={tab} onValueChange={setTab} className="mt-5">
-        <TabsList className="h-auto flex-wrap"><TabsTrigger value="ringkasan">Ringkasan</TabsTrigger><TabsTrigger value="kajian">Kajian & Sumber</TabsTrigger><TabsTrigger value="rencana">Rekomendasi & Rencana</TabsTrigger></TabsList>
+        <TabsList className="h-auto flex-wrap"><TabsTrigger value="ringkasan">Ringkasan</TabsTrigger><TabsTrigger value="kajian">Kajian & Sumber</TabsTrigger><TabsTrigger value="rencana">Rekomendasi & Rencana</TabsTrigger><TabsTrigger value="prompt">Prompt Studio</TabsTrigger></TabsList>
 
         <TabsContent value="ringkasan" className="mt-5 space-y-4">
           <section className="rounded-lg border border-border bg-card p-4">
@@ -289,6 +290,7 @@ function StrategyDetail() {
             onSimpanArsip={() => toast.success("Tersimpan ke Arsip (simulasi)")}
           />
         </TabsContent>
+        <TabsContent value="prompt" className="mt-5"><StrategyPromptStudio /></TabsContent>
       </Tabs>
     </div>
   );

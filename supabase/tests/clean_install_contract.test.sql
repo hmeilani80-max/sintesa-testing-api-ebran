@@ -161,8 +161,10 @@ SELECT is(
 );
 
 
--- Non-Situasi production-baseline catalog contract. HOF-01..06 additions are
+-- Non-Situasi clean-install catalog contract. HOF-01..06 additions are
 -- excluded here and asserted separately by strategy_handoff_contract.test.sql.
+-- These counts describe the disposable migration chain, not a live-production
+-- parity assertion; production catalog reconciliation remains a separate task.
 SELECT is(
   (SELECT count(*)::integer FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
    WHERE n.nspname='public' AND c.relkind IN ('r','p') AND left(c.relname,8)<>'situasi_' AND c.relname <> 'arsip_items'
@@ -177,8 +179,8 @@ SELECT is(
      AND NOT (table_name='strategi_action_handoffs' AND column_name='idempotency_key')
      AND NOT (table_name='production_items' AND column_name IN
        ('handoff_id','strategy_version','source_task_ids'))),
-  180,
-  'non-Situasi columns match the production catalog'
+  173,
+  'non-Situasi columns match the clean-install migration chain'
 );
 SELECT is(
   (SELECT count(*)::integer FROM pg_constraint c
@@ -188,8 +190,8 @@ SELECT is(
      AND c.conname NOT IN ('strategi_action_handoffs_idempotency_key_uidx',
        'production_items_handoff_id_fkey','production_items_source_task_ids_check',
        'production_items_strategy_version_check')),
-  92,
-  'non-Situasi constraints match the production catalog'
+  86,
+  'non-Situasi constraints match the clean-install migration chain'
 );
 SELECT is(
   (SELECT count(*)::integer FROM pg_indexes
@@ -197,15 +199,15 @@ SELECT is(
      AND tablename NOT IN ('strategi_strategy_versions','strategi_action_handoffs')
      AND indexname NOT IN ('strategi_action_handoffs_idempotency_key_uidx',
        'production_items_handoff_output_uidx')),
-  45,
-  'non-Situasi indexes match the production catalog'
+  43,
+  'non-Situasi indexes match the clean-install migration chain'
 );
 SELECT is(
   (SELECT count(*)::integer FROM pg_policies
    WHERE schemaname='public' AND left(tablename,8)<>'situasi_' AND tablename <> 'arsip_items'
      AND tablename NOT IN ('strategi_strategy_versions','strategi_action_handoffs')),
-  37,
-  'non-Situasi RLS policies match the production catalog'
+  39,
+  'non-Situasi RLS policies match the clean-install migration chain'
 );
 SELECT is(
   (SELECT count(*)::integer FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace

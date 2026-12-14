@@ -126,7 +126,7 @@ export function SituationPromptStudio() {
   const isAiStage = ["extract", "cluster", "brief"].includes(selected.id);
 
   const refreshHistory = useCallback(async () => {
-    if (!isAiStage) { setVersions([]); setApprovals([]); setActiveVersionId(null); return; }
+    if (!isAiStage) { setVersions([]); setApprovals([]); setActiveVersionId(null); setStorageLoading(false); return; }
     setStorageLoading(true);
     setStorageError(null);
     const [versionResult, userResult, activeResult] = await Promise.all([
@@ -159,7 +159,7 @@ export function SituationPromptStudio() {
   async function submitPromptVersion() {
     if (!isAiStage || !draft.trim()) return;
     setStorageBusy(true); setStorageError(null); setStorageMessage(null);
-    const { data, error } = await db.rpc("situasi_submit_prompt_version", {
+    const { error } = await db.rpc("situasi_submit_prompt_version", {
       p_stage_key: selected.id,
       p_stage_title: selected.name,
       p_prompt_text: draft,

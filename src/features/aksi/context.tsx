@@ -406,7 +406,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
   const editCampaign = (id: string, fn: (c: Campaign) => Campaign) => setCampaigns((cur) => cur.map((c) => (c.id === id ? fn(c) : c)));
   const hist = (p: ProductionItem, label: HistoryEntry["label"], version = p.version): HistoryEntry[] => [...p.history, { version, label, at: now() }];
 
-  const runGeneration = async (id: string, settings?: Partial<ProductionContent>, suppliedItem?: ProductionItem) => {
+  const runGeneration = async (id: string, settings?: Partial<ProductionContent>, suppliedItem?: ProductionItem, selectedModel?: string) => {
     const current = suppliedItem ?? productions.find((item) => item.id === id);
     if (!current) return;
     patch(id, (p) => ({ ...p, status: "Generating" }));
@@ -423,7 +423,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
           ...current, status: "Generating",
           content: { ...current.content, headline: current.title, lead: current.brief.message,
             caption: current.brief.message, format: "9:16", voiceOver: false, duration: 0,
-            assetGenerationId: job.generationId, assetUrl: undefined },
+            assetGenerationId: job.generationId, assetUrl: undefined, aiProvider: "Luma", aiModel: "photon-1" },
           updated: "Luma AI sedang membuat visual",
         };
         await saveProductionItem({ data: pending });
@@ -432,10 +432,16 @@ export function AksiProvider({ children }: { children: ReactNode }) {
         return;
       }
       // No local/dummy fallback: a missing or failed Gemini configuration must fail visibly.
-      const aiContent = await generateProductionContent({ data: { type: current.type, brief: current.brief } });
+      const model = selectedModel?.startsWith("gemini-") ? selectedModel : current.content.aiModel?.startsWith("gemini-") ? current.content.aiModel : undefined;
+      const aiContent = await generateProductionContent({ data: { type: current.type, brief: current.brief, ...(model ? { model } : {}) } });
       const variant = current.version === 0 ? 0 : current.variant + 1;
       const version = current.version + 1;
-      const content: ProductionContent = { ...aiContent, ...settings };
+      const content: ProductionContent = {
+        ...aiContent, ...settings,
+        aiProvider: "Gemini",
+        aiModel: model ?? "gemini-2.5-flash",
+        generatedAt: new Date().toISOString(),
+      };
       const next: ProductionItem = {
         ...invalidateApproval(current, now(), current.version, version),
         status: "Generated", approval: current.approval === "Disetujui" ? null : current.approval,
@@ -546,8 +552,9 @@ export function AksiProvider({ children }: { children: ReactNode }) {
         setProductions((cur) => [...items, ...cur]);
         audit(`${items.length} item Produksi dibuat dari ${origin.source === "Strategi" ? `Strategi “${origin.strategyTitle}”` : "brief manual"}`);
         for (const item of items) {
+          const selectedModel = modelSelections?.[item.family];
           // Store the initial Draft first so failed provider calls never leave an untracked UI-only item.
-          void saveProductionItem({ data: item }).then(() => runGeneration(item.id, undefined, item)).catch((error: unknown) => {
+          void saveProductionItem({ data: item }).then(() => runGeneration(item.id, undefined, item, selectedModel)).catch((error: unknown) => {
             console.error("[Produksi] Gagal menyimpan draft awal atau memulai generasi.", error);
             setProductions((current) => current.map((candidate) => candidate.id === item.id ? { ...candidate, status: "Draft" } : candidate));
             toast.error("Draft Produksi gagal disimpan atau generasi tidak dapat dimulai. Periksa koneksi dan konfigurasi AI.");

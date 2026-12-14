@@ -440,8 +440,8 @@ export function AksiProvider({ children }: { children: ReactNode }) {
       const content: ProductionContent = {
         ...aiContent, ...settings,
         aiProvider: "Gemini",
-        aiModel: model ?? "gemini-2.5-flash",
-        generatedAt: new Date().toISOString(),
+        aiModel: aiContent.aiModel,
+        generatedAt: aiContent.generatedAt,
       };
       const next: ProductionItem = {
         ...invalidateApproval(current, now(), current.version, version),

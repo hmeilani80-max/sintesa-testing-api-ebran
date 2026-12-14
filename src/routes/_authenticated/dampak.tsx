@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ArrowRight, FileText, Sparkles } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useArsip } from "@/features/arsip/context";
 import { systemFindings } from "@/features/situasi/data";
+import { getImpactMetrics } from "@/features/dampak/impact.functions";
 import {
   NOT_AVAILABLE, PERIODS, SCHEDULED_REPORTS, actors, completionRate, costPer, direction, fmt, fmtDelta, narratives, news, newsChannels,
   newsMetrics, platforms, recordsFor, regions, sentimentCompare, social, socialBreakdown, socialContentBreakdown, summary, timeline,
@@ -110,7 +111,22 @@ function Dampak() {
   const [generating, setGenerating] = useState(false);
   const [schedule, setSchedule] = useState({ kind: "Ringkasan Pimpinan", frekuensi: "Harian", penerima: "" });
   const [contentDetail, setContentDetail] = useState<SocialContentMetric | null>(null);
+  const [liveMetrics, setLiveMetrics] = useState<Awaited<ReturnType<typeof getImpactMetrics>> | null>(null);
+  const [liveMetricsError, setLiveMetricsError] = useState<string | null>(null);
+  const [liveMetricsLoading, setLiveMetricsLoading] = useState(false);
   const { addItem } = useArsip();
+  useEffect(() => {
+    let cancelled = false;
+    setLiveMetricsLoading(true);
+    setLiveMetricsError(null);
+    void getImpactMetrics({ data: { topicSlug: situation } })
+      .then((result) => { if (!cancelled) setLiveMetrics(result); })
+      .catch((error: unknown) => {
+        if (!cancelled) setLiveMetricsError(error instanceof Error ? error.message : "Metrik aktual gagal dimuat.");
+      })
+      .finally(() => { if (!cancelled) setLiveMetricsLoading(false); });
+    return () => { cancelled = true; };
+  }, [situation]);
   const period = PERIODS.find((p) => p.id === periodId) ?? PERIODS[0];
   const sit = systemFindings.find((s) => s.slug === situation) ?? systemFindings[0];
   const narrativeDetail = detail?.kind === "Narasi" ? narratives.find((n) => n.name === detail.name) : undefined;
@@ -145,6 +161,37 @@ function Dampak() {
           <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">Mode PoC — data belum terhubung ke sumber produksi</p>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">Angka baseline/current, grafik, narasi, aktor, wilayah, platform, dan ringkasan pada halaman ini masih berupa data contoh statis. Angka tersebut bukan hasil pengukuran Situasi/EWS atau bukti dampak distribusi. Jangan gunakan sebagai laporan operasional atau dasar keputusan sampai konektor data dan periode observasi tervalidasi.</p>
         </section>
+        <section className="rounded-lg border border-border bg-card p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold">Metrik Operasional Aktual</h2>
+              <p className="mt-1 text-xs text-muted-foreground">Dihitung dari situasi_observations untuk topik terpilih; jendela pembanding 7 hari sebelumnya vs 7 hari terakhir.</p>
+            </div>
+            <span className="text-[11px] text-muted-foreground">{liveMetrics ? `Diperbarui ${new Date(liveMetrics.generatedAt).toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}` : liveMetricsLoading ? "Memuat…" : "Belum tersedia"}</span>
+          </div>
+          {liveMetricsError ? <p role="alert" className="mt-3 text-sm text-destructive">{liveMetricsError}</p> : liveMetrics ? <>
+            <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+              {[
+                ["Observasi", liveMetrics.baseline.observations, liveMetrics.current.observations],
+                ["Aktor unik", liveMetrics.baseline.actors, liveMetrics.current.actors],
+                ["Wilayah", liveMetrics.baseline.regions, liveMetrics.current.regions],
+                ["Platform", liveMetrics.baseline.platforms, liveMetrics.current.platforms],
+                ["Sentimen negatif", liveMetrics.baseline.negativeSentiment, liveMetrics.current.negativeSentiment],
+              ].map(([label, before, current]) => <div key={String(label)} className="rounded-md border border-border p-3">
+                <p className="text-xs text-muted-foreground">{label}</p>
+                <p className="mt-1 text-lg font-semibold tabular-nums">{Number(current).toLocaleString("id-ID")}</p>
+                <p className="text-[11px] text-muted-foreground">Pembanding: {Number(before).toLocaleString("id-ID")}</p>
+              </div>)}
+              <div className="rounded-md border border-border p-3">
+                <p className="text-xs text-muted-foreground">URL publikasi tercatat</p>
+                <p className="mt-1 text-lg font-semibold tabular-nums">{liveMetrics.publicationReferences.sourceAvailable ? liveMetrics.publicationReferences.current.toLocaleString("id-ID") : "—"}</p>
+                <p className="text-[11px] text-muted-foreground">Pembanding: {liveMetrics.publicationReferences.sourceAvailable ? liveMetrics.publicationReferences.baseline.toLocaleString("id-ID") : "—"}</p>
+              </div>
+            </div>
+            <p className="mt-3 text-[11px] leading-5 text-muted-foreground">URL publikasi adalah referensi yang tersimpan pada record distribusi sosial, bukan angka impresi, jangkauan, engagement, atau bukti bahwa platform mengonfirmasi publikasi. Jika koneksi tabel distribusi belum tersedia, angka ini tidak dihitung.</p>
+          </> : <p className="mt-3 text-sm text-muted-foreground">{liveMetricsLoading ? "Mengambil data observasi dari Supabase…" : "Belum ada observasi aktual pada jendela 14 hari untuk topik ini."}</p>}
+        </section>
+
         {/* 1 Situasi & Periode */}
         <section className="grid gap-4 rounded-lg border border-border bg-card p-5 md:grid-cols-[1fr_1.4fr]">
           <div>

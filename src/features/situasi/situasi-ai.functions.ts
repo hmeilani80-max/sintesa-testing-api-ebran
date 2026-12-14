@@ -11,7 +11,7 @@ const inputSchema = z.object({ sourceItemId: z.string().uuid() }).strict();
 const extractionSchema = z.object({
   event_detected: z.boolean(),
   event_type: z.string().max(200).nullable(),
-  event_date: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).nullable(),
+  event_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   event_location: z.string().max(300).nullable(),
   province: z.string().max(120).nullable(),
   entities: z.array(z.object({
@@ -152,14 +152,14 @@ export const analyzeSituasiSourceItem = createServerFn({ method: "POST" })
       "- Use null when evidence is absent. Do not infer an event from a topic match.",
       "- This output is a research aid only. It must never set or modify EWS score, level, weights, triggers, or handling status.",
       "- Return JSON only, matching the requested schema.",
-    ].join("\\n");
+    ].join("\n");
     const response = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(apiKey),
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: version.prompt_text + "\\n\\n" + serverGuardrails }] },
+          systemInstruction: { parts: [{ text: version.prompt_text + "\n\n" + serverGuardrails }] },
           contents: [{ role: "user", parts: [{ text: JSON.stringify({ source_data: sourceSnapshot }) }] }],
           generationConfig: { responseMimeType: "application/json", temperature: 0.1 },
         }),
@@ -182,6 +182,15 @@ export const analyzeSituasiSourceItem = createServerFn({ method: "POST" })
     let parsed: unknown;
     try { parsed = JSON.parse(raw); } catch { throw new Error("Hasil ekstraksi bukan JSON yang valid."); }
     const result = extractionSchema.parse(parsed);
+    const sourceText = [source.title, source.content].filter((part): part is string => typeof part === "string").join("\n");
+    const unsupportedQuotes = [
+      ...result.evidence_spans.map((span) => span.quote),
+      ...result.entities.map((entity) => entity.evidence),
+      ...result.claims.map((claim) => claim.evidence),
+    ].filter((quote) => !sourceText.includes(quote));
+    if (unsupportedQuotes.length > 0) {
+      throw new Error("Ekstraksi ditolak: ada kutipan bukti yang tidak ditemukan persis pada teks sumber.");
+    }
 
     const { data: saved, error: saveError } = await client.from("situasi_ai_extractions")
       .insert({

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { ArrowLeft, Ban, Lock, Play, RotateCw, Send } from "lucide-react";
 
 import { PageShell } from "@/components/page-shell";
@@ -7,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Box, Lineage, StatusPill, Trail } from "@/features/aksi/components";
 import { useAksi } from "@/features/aksi/context";
 import { aksiHead } from "@/features/aksi/meta";
+import { supabase } from "@/integrations/supabase/client";
 import { canExecute, canSubmitDistribution, isEditable, periodLabel, readinessChecks } from "@/features/aksi/sosial";
 import { ChecksView, PostsBrowser } from "@/features/aksi/sosial-components";
 
@@ -20,6 +22,7 @@ const EXEC_STATES = ["Scheduled", "Published", "Failed", "Cancelled"] as const;
 function DistributionDetail() {
   const { id } = Route.useParams();
   const { campaigns, productions, updatePost, regenerate, submitCampaign, advanceCampaign, retryPost, cancelCampaign } = useAksi();
+  const [publishingPostId, setPublishingPostId] = useState<string | null>(null);
   const c = campaigns.find((x) => x.id === id);
   if (!c) return <PageShell title="Distribusi tidak ditemukan" description="Item ini tidak tersedia."><Button asChild variant="outline"><Link to="/aksi/distribusi-sosial"><ArrowLeft />Kembali</Link></Button></PageShell>;
   const contents = c.contentIds.map((cid) => productions.find((p) => p.id === cid)).filter((p) => !!p);
@@ -29,6 +32,27 @@ function DistributionDetail() {
   const approvedRec = [...(c.approvals ?? [])].reverse().find((r) => r.decision === "Disetujui" || r.decision === "Perlu Revisi" || r.decision === "Ditolak");
   const execStatus = c.status === "Sedang Berjalan" || c.status === "Selesai" || c.status === "Dijadwalkan" || c.status === "Dibatalkan" ? c.status : "Belum berjalan";
   const runnable = canExecute(c);
+  const publishFacebookPost = async (postId: string) => {
+    setPublishingPostId(postId);
+    try {
+      const db = supabase as any;
+      const { data: campaignRows, error: campaignError } = await db
+        .from("social_campaigns").select("id").eq("legacy_id", c.id).limit(1);
+      if (campaignError || !campaignRows?.[0]?.id) throw new Error("Kampanye belum memiliki record relasional yang dapat dipublikasikan.");
+      const { data: postRows, error: postError } = await db
+        .from("social_campaign_posts").select("id")
+        .eq("campaign_id", campaignRows[0].id).eq("legacy_post_id", postId).limit(1);
+      if (postError || !postRows?.[0]?.id) throw new Error("Post belum tersimpan pada tabel publikasi relasional.");
+      const { data, error } = await supabase.functions.invoke("social-publish", { body: { postId: postRows[0].id } });
+      if (error || !data?.ok || !data?.publishedUrl) throw new Error(data?.error ?? error?.message ?? "Provider tidak mengonfirmasi publikasi.");
+      updatePost(c.id, postId, { exec: "Published", actual: data.publishedUrl, reason: "Dikonfirmasi oleh Meta Graph API" });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Publikasi Facebook gagal.";
+      updatePost(c.id, postId, { reason: message });
+    } finally {
+      setPublishingPostId(null);
+    }
+  };
 
   return (
     <PageShell eyebrow="Aksi · Distribusi Sosial" title={c.name} description={`${c.id} · ${c.platforms.join(", ")} · ${c.accounts.length} akun · ${periodLabel(c.timing)}`} actions={<Button asChild variant="outline"><Link to="/aksi/distribusi-sosial"><ArrowLeft />Kembali ke list</Link></Button>}>
@@ -86,7 +110,10 @@ function DistributionDetail() {
                 <thead className="text-muted-foreground"><tr><th className="py-2 font-medium">Akun</th><th className="py-2 font-medium">Platform</th><th className="py-2 font-medium">Asset</th><th className="py-2 font-medium">Planned</th><th className="py-2 font-medium">Actual</th><th className="py-2 font-medium">Status</th><th /></tr></thead>
                 <tbody>{c.posts.map((p) => <tr key={p.id} className="border-t border-border"><td className="py-2 font-medium">{p.handle}</td><td className="py-2">{p.platform}</td><td className="py-2">{p.assetType}</td><td className="py-2">{p.time}</td><td className="py-2">{p.actual ?? "—"}</td>
                   <td className="py-2"><StatusPill value={p.exec} />{p.reason && <span className="ml-2 text-[11px] text-muted-foreground">{p.reason}</span>}</td>
-                  <td className="py-2 text-right">{p.exec === "Failed" && c.status !== "Dibatalkan" && <Button size="sm" variant="outline" onClick={() => retryPost(c.id, p.id)}><RotateCw />Retry</Button>}</td></tr>)}</tbody>
+                  <td className="py-2 text-right">
+                    {p.exec === "Failed" && c.status !== "Dibatalkan" && <Button size="sm" variant="outline" onClick={() => retryPost(c.id, p.id)}><RotateCw />Retry</Button>}
+                    {p.platform.toLocaleLowerCase("id-ID") === "facebook" && p.exec !== "Published" && <Button size="sm" className="ml-2" disabled={publishingPostId !== null || Boolean(p.reason?.includes("rekonsiliasi"))} onClick={() => void publishFacebookPost(p.id)}>{publishingPostId === p.id ? "Mengirim…" : "Terbitkan ke Facebook"}</Button>}
+                  </td></tr>)}</tbody>
               </table></div>
               <p className="mt-3 text-[11px] text-muted-foreground">Engagement dan dampak dipantau di <Link to="/dampak" className="text-primary hover:underline">Dampak</Link>.</p>
             </Box>

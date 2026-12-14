@@ -293,7 +293,7 @@ function StrategyDetail() {
         <TabsContent value="prompt" className="mt-5"><StrategyPromptStudio strategySnapshot={{
           strategy: { slug: strategy.slug, title: strategy.title, objective: strategy.objective, context: strategy.context ?? null, audience: strategy.audience ?? null, region: strategy.region ?? null, platforms: strategy.platforms, approach },
           situation: situation ? { slug: situation.slug, name: situation.name, description: situation.description, source: situation.source, risk: situation.risk } : null,
-          sourceObservations: observations.map((item) => ({ id: item.id, actor: item.actor, platform: item.platform, content: item.content, narrative: item.narrative, sentiment: item.sentiment, region: item.region, observed_at: item.observed_at, source_url: item.source_url })),
+          sourceObservations: observations.slice(0, 20).map((item) => ({ id: item.id, actor: item.actor, platform: item.platform, content: item.content?.slice(0, 1000) ?? null, narrative: item.narrative?.slice(0, 500) ?? null, sentiment: item.sentiment, region: item.region, observed_at: item.observed_at, source_url: item.source_url })),
         }} /></TabsContent>
       </Tabs>
     </div>

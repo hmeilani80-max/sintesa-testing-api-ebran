@@ -18,7 +18,7 @@ export const Route = createFileRoute("/_authenticated/aksi/distribusi-sosial/$id
   component: DistributionDetail,
 });
 
-const EXEC_STATES = ["Scheduled", "Published", "Failed", "Cancelled"] as const;
+const EXEC_STATES = ["Scheduled", "Publishing", "Published", "Failed", "Needs Reconciliation", "Cancelled"] as const;
 
 function DistributionDetail() {
   const { id } = Route.useParams();
@@ -113,7 +113,7 @@ function DistributionDetail() {
                   <td className="py-2"><StatusPill value={p.exec} />{p.reason && <span className="ml-2 text-[11px] text-muted-foreground">{p.reason}</span>}</td>
                   <td className="py-2 text-right">
                     {p.exec === "Failed" && c.status !== "Dibatalkan" && <Button size="sm" variant="outline" onClick={() => retryPost(c.id, p.id)}><RotateCw />Retry</Button>}
-                    {p.platform.toLocaleLowerCase("id-ID") === "facebook" && p.assetType === "News Article" && p.exec !== "Published" && <Button size="sm" className="ml-2" disabled={publishingPostId !== null || Boolean(p.reason?.includes("rekonsiliasi"))} onClick={() => void publishFacebookPost(p.id)}>{publishingPostId === p.id ? "Mengirim…" : "Terbitkan ke Facebook"}</Button>}
+                    {p.platform.toLocaleLowerCase("id-ID") === "facebook" && p.assetType === "News Article" && p.exec === "Ready" && <Button size="sm" className="ml-2" disabled={publishingPostId !== null || Boolean(p.reason?.includes("rekonsiliasi"))} onClick={() => void publishFacebookPost(p.id)}>{publishingPostId === p.id ? "Mengirim…" : "Terbitkan ke Facebook"}</Button>}
                   </td></tr>)}</tbody>
               </table></div>
               <p className="mt-3 text-[11px] text-muted-foreground">Engagement dan dampak dipantau di <Link to="/dampak" className="text-primary hover:underline">Dampak</Link>.</p>

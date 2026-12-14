@@ -152,9 +152,9 @@ export function SituationPromptStudio() {
     const active = rows.find((row: any) => row.id === activeResult.data?.version_id);
     if (active) setDrafts((prev) => ({ ...prev, [selected.id]: active.prompt_text }));
     setStorageLoading(false);
-  }
+  }, [selected.id, isAiStage]);
 
-  useEffect(() => { void refreshHistory(); }, [selected.id]);
+  useEffect(() => { void refreshHistory(); }, [refreshHistory]);
 
   async function submitPromptVersion() {
     if (!isAiStage || !draft.trim()) return;

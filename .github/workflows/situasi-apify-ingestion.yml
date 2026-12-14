@@ -5,8 +5,22 @@ on:
     - cron: "0 */3 * * *"
   workflow_dispatch:
     inputs:
+      category:
+        description: "Kategori sumber yang dikoleksi"
+        required: true
+        default: "news"
+        type: choice
+        options:
+          - news
+          - social
+          - government
+      actor_id:
+        description: "Actor ID persis seperti pada APIFY_SITUASI_ACTORS untuk kategori terpilih"
+        required: true
+        default: "mastertools/google-news-scraper"
+        type: string
       import_run_id:
-        description: "Opsional: Run ID Apify SUCCEEDED yang dataset-nya ingin diimpor tanpa menjalankan Actor baru"
+        description: "Opsional: Run ID Apify SUCCEEDED untuk impor dataset tanpa menjalankan Actor baru"
         required: false
         type: string
 
@@ -27,16 +41,16 @@ jobs:
             echo "::error::Tambahkan SITUASI_APIFY_INGEST_SECRET pada GitHub Actions secrets."
             exit 1
           fi
-      - name: Run Apify ingestion pipeline
+      - name: Run configured Apify collector
         env:
           INGEST_SECRET: ${{ secrets.SITUASI_APIFY_INGEST_SECRET }}
+          ACTOR_CATEGORY: ${{ inputs.category || 'news' }}
+          ACTOR_ID: ${{ inputs.actor_id || 'mastertools/google-news-scraper' }}
           IMPORT_RUN_ID: ${{ inputs.import_run_id }}
         run: |
-          if [ -n "$IMPORT_RUN_ID" ]; then
-            BODY=$(jq -cn --arg run_id "$IMPORT_RUN_ID" '{category:"news",actorId:"mastertools/google-news-scraper",importRunId:$run_id}')
-          else
-            BODY='{"category":"news","actorId":"mastertools/google-news-scraper"}'
-          fi
+          BODY=$(jq -cn --arg category "$ACTOR_CATEGORY" --arg actor_id "$ACTOR_ID" --arg run_id "$IMPORT_RUN_ID" '
+            {category:$category,actorId:$actor_id} + (if $run_id == "" then {} else {importRunId:$run_id} end)
+          ')
           curl --fail-with-body --silent --show-error \
             --max-time 300 \
             --request POST \

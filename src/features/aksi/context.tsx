@@ -358,7 +358,8 @@ export function AksiProvider({ children }: { children: ReactNode }) {
                 version, variant: current.version === 0 ? 0 : current.variant + 1,
                 content: { ...current.content, headline: current.title, subtitle: "", lead: current.brief.message, body: "", tags: [], slides: [],
                   highlights: points.map((point) => ({ value: "•", label: point })), caption: current.brief.message, duration: 0, format: "9:16",
-                  voiceOver: false, voice: "Informatif", transcript: "", assetUrl: status.assetUrl, assetGenerationId: generationId },
+                  voiceOver: false, voice: "Informatif", transcript: "", assetUrl: status.assetUrl, assetGenerationId: generationId,
+                  aiProvider: "Luma", aiModel: "photon-1", generatedAt: new Date().toISOString() },
                 history: [...current.history, { version, label: current.version === 0 ? "Generated" : "Regenerated", at: now() }],
                 updated: "Baru saja",
               };
@@ -536,7 +537,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
       log,
       accounts,
 
-      createProductions: (brief, types, origin) => {
+      createProductions: (brief, types, origin, modelSelections) => {
         if (databaseLoadStatus !== "loaded") {
           console.error(
             "[Produksi] Pembuatan item diblokir karena status database belum siap.",

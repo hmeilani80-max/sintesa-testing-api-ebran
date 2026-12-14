@@ -147,22 +147,42 @@ const GOOGLE_NEWS_TOPIC_SLUGS = [
   "infrastruktur-transportasi",
 ];
 
-function buildActorInput(config: ActorConfig, topics: Topic[]): Record<string, unknown> {
-  if (config.queryField?.trim() !== "queries") return config.input;
-  const selectedTopics = topics.filter((topic) => GOOGLE_NEWS_TOPIC_SLUGS.includes(topic.slug));
-  if (selectedTopics.length !== GOOGLE_NEWS_TOPIC_SLUGS.length) {
-    throw new Error("Taksonomi enam kategori Situasi belum lengkap; Google News tidak dijalankan.");
+function buildActorInput(config: ActorConfig, topics: Topic[], category: Category): Record<string, unknown> {
+  const field = config.queryField?.trim();
+  if (!field) return config.input;
+  if (!Array.isArray(config.input[field])) {
+    throw new Error(`Input Actor ${config.actorId} harus memiliki array pada field ${field}.`);
   }
+
+  if (field === "queries" && category === "news") {
+    const selectedTopics = topics.filter((topic) => GOOGLE_NEWS_TOPIC_SLUGS.includes(topic.slug));
+    if (selectedTopics.length !== GOOGLE_NEWS_TOPIC_SLUGS.length) {
+      throw new Error("Taksonomi enam kategori Situasi belum lengkap; Google News tidak dijalankan.");
+    }
+    const locations = ["Indonesia", ...INDONESIA_PROVINCES];
+    const queries = selectedTopics.flatMap((topic) => {
+      const terms = [...new Set([topic.name, ...(topic.keywords ?? [])].map((term) => term.trim()).filter(Boolean))].slice(0, 8);
+      const groupedTerms = terms.map((term) => term.includes(" ") ? `"${term}"` : term).join(" OR ");
+      return locations.map((location) => `(${groupedTerms}) ${location}`.slice(0, 500));
+    });
+    // 6 topics × (1 national + 38 provincial) = 234 feeds.
+    return { ...config.input, queries, maxArticles: 1, period: "1d", country: "ID", language: "id",
+      sortBy: "date", resolveUrls: true, fetchArticleText: false, onlyNew: false };
+  }
+
+  // For non-News Actors, expand the configured query field with Indonesian
+  // topic terms and province names, while preserving any owner-supplied seeds.
+  const terms = topics.flatMap((topic) => [topic.name, ...(topic.keywords ?? [])])
+    .map((term) => term.trim()).filter(Boolean);
   const locations = ["Indonesia", ...INDONESIA_PROVINCES];
-  const queries = selectedTopics.flatMap((topic) => {
-    const terms = [...new Set([topic.name, ...(topic.keywords ?? [])].map((term) => term.trim()).filter(Boolean))].slice(0, 8);
-    const groupedTerms = terms.map((term) => term.includes(" ") ? `"${term}"` : term).join(" OR ");
-    return locations.map((location) => `(${groupedTerms}) ${location}`.slice(0, 500));
-  });
-  // 6 topics × (1 national + 38 provincial) = 234 feeds.
-  // One article/feed keeps the expected output close to 234 articles and the run under its USD 0.50 cap.
-  return { ...config.input, queries, maxArticles: 1, period: "1d", country: "ID", language: "id",
-    sortBy: "date", resolveUrls: true, fetchArticleText: false, onlyNew: false };
+  const generatedQueries = field === "hashtags"
+    ? terms.map((term) => term.toLocaleLowerCase("id-ID").replace(/[^a-z0-9]/g, ""))
+    : terms.flatMap((term) => locations.map((location) => `${term} ${location}`));
+  const expanded = [...new Set([
+    ...(config.input[field] as unknown[]).filter((value): value is string => typeof value === "string" && value.trim().length > 0),
+    ...generatedQueries,
+  ])].slice(0, Math.min(500, Math.max(1, config.maxQueries ?? 100)));
+  return { ...config.input, [field]: expanded };
 }
 function matchTopic(text: string, topics: Topic[]): Topic | null {
   const normalized = text.toLocaleLowerCase("id-ID");
@@ -290,7 +310,7 @@ async function processCategory(
     try {
       started = unwrapApifyData(await apify(apifyToken,
         `actors/${encodeURIComponent(apifyActorId(config.actorId))}/runs?waitForFinish=30&maxTotalChargeUsd=${maxCost}`,
-        "POST", buildActorInput(config, topics)));
+        "POST", buildActorInput(config, topics, category)));
     } catch (error) {
       await updateRun(base, serviceKey, String(log.id), {
         status: "failed",
@@ -370,8 +390,11 @@ Deno.serve(async (req: Request) => {
   } catch {
     return json({ error: "Body wajib JSON dengan category dan actorId." }, 400);
   }
-  if (requestedCategory !== "news" || requestedActorId !== "mastertools/google-news-scraper") {
-    return json({ error: "Kolektor terjadwal saat ini hanya mengizinkan news / mastertools/google-news-scraper." }, 400);
+  if (!CATEGORIES.includes(requestedCategory) || !/^[A-Za-z0-9_~/-]{3,160}$/.test(requestedActorId)) {
+    return json({ error: "category atau actorId tidak valid." }, 400);
+  }
+  if (requestedCategory === "news" && requestedActorId !== "mastertools/google-news-scraper") {
+    return json({ error: "Kolektor news terjadwal hanya mengizinkan mastertools/google-news-scraper." }, 400);
   }
 
   let rawActorConfig: Record<string, unknown>;
@@ -395,20 +418,30 @@ Deno.serve(async (req: Request) => {
       ((value as ActorConfig).maxQueries === undefined || Number.isInteger((value as ActorConfig).maxQueries))
     );
   }
-  const selectedActors = (actorConfig[requestedCategory] ?? []).filter((config) => config.actorId === requestedActorId && config.queryField === "queries" && Array.isArray(config.input.queries));
+  const selectedActors = (actorConfig[requestedCategory] ?? []).filter((config) =>
+    config.actorId === requestedActorId &&
+    (requestedCategory !== "news" || (config.queryField === "queries" && Array.isArray(config.input.queries)))
+  );
   if (selectedActors.length !== 1) {
-    return json({ error: "Konfigurasi Google News harus tepat satu Actor dengan ID mastertools/google-news-scraper pada APIFY_SITUASI_ACTORS.news." }, 503);
+    return json({ error: requestedCategory === "news"
+      ? "Konfigurasi Google News harus tepat satu Actor mastertools/google-news-scraper dengan queryField=queries."
+      : `Konfigurasi Actor ${requestedActorId} harus tepat satu entri pada APIFY_SITUASI_ACTORS.` }, 503);
   }
 
-  const maxItems = importRunId ? 50 : Math.min(500, Math.max(234, Number(Deno.env.get("APIFY_MAX_ITEMS") ?? "500") || 500));
-  const maxCost = Math.min(25, Math.max(0.5, Number(Deno.env.get("APIFY_MAX_TOTAL_CHARGE_USD") ?? "0.5") || 0.5));
+  // Social/government collectors are manually dispatched until each actor's cost,
+  // input schema and data quality have been explicitly reviewed. Keep every run <= USD 0.50.
+  const maxItems = importRunId ? 50 : requestedCategory === "news"
+    ? Math.min(500, Math.max(234, Number(Deno.env.get("APIFY_MAX_ITEMS") ?? "500") || 500))
+    : 50;
+  const configuredCost = Number(Deno.env.get("APIFY_MAX_TOTAL_CHARGE_USD") ?? "0.5") || 0.5;
+  const maxCost = Math.min(0.5, Math.max(0.01, configuredCost));
   const maxConcurrentRuns = Math.min(5, Math.max(1, Number(Deno.env.get("APIFY_MAX_CONCURRENT_RUNS") ?? "5") || 5));
   const base = supabaseUrl.replace(/\/$/, "");
   try {
     const topics = await rest(base, serviceKey, "situasi_system_findings?select=slug,name,keywords") as Topic[];
     if (!importRunId) {
       const availableSlugs = new Set(topics.map((topic) => topic.slug));
-      const missingSlugs = GOOGLE_NEWS_TOPIC_SLUGS.filter((slug) => !availableSlugs.has(slug));
+      const missingSlugs = requestedCategory === "news" ? GOOGLE_NEWS_TOPIC_SLUGS.filter((slug) => !availableSlugs.has(slug)) : [];
       if (missingSlugs.length) return json({ error: "Kategori Google News belum lengkap.", missingSlugs }, 503);
     }
     if (importRunId) {
@@ -420,21 +453,21 @@ Deno.serve(async (req: Request) => {
       }
       if (!actorRun.defaultDatasetId) return json({ error: "Run Apify tidak memiliki defaultDatasetId." }, 422);
       const created = await rest(base, serviceKey, "situasi_apify_ingestion_runs", "POST", {
-        source_category: "news", actor_id: requestedActorId, actor_run_id: importRunId,
+        source_category: requestedCategory, actor_id: requestedActorId, actor_run_id: importRunId,
         dataset_id: String(actorRun.defaultDatasetId), status: "running",
         metadata: { phase: "manual_dataset_import", source: "existing_apify_run", imported_run_id: importRunId, max_items: 50 },
       }, "return=representation") as Record<string, unknown>[];
       const log = created?.[0];
       if (!log?.id) throw new Error("Tidak dapat membuat log impor dataset Apify.");
       const result = await consumeDataset(base, serviceKey, apifyToken,
-        { ...actorRun, id: log.id, apifyRunId: importRunId }, "news", requestedActorId, "Google News", topics, 50);
+        { ...actorRun, id: log.id, apifyRunId: importRunId }, requestedCategory, requestedActorId, selectedActors[0].platform, topics, 50);
       const finalStatus = result.errors.length ? "partial" : "success";
       await updateRun(base, serviceKey, String(log.id), {
         status: finalStatus, finished_at: new Date().toISOString(), dataset_id: result.datasetId,
         ...result.stats, errors: result.errors,
         metadata: { phase: "manual_dataset_import_completed", source: "existing_apify_run", imported_run_id: importRunId, actor_status: "SUCCEEDED", max_items: 50 },
       });
-      return json({ ok: result.errors.length === 0, status: finalStatus, selectedActor: requestedActorId, importedRunId: importRunId, ...result.stats, errors: result.errors, runLogId: log.id });
+      return json({ ok: result.errors.length === 0, status: finalStatus, category: requestedCategory, selectedActor: requestedActorId, importedRunId: importRunId, ...result.stats, errors: result.errors, runLogId: log.id });
     }
     // Count all account-level active runs, including runs started outside this pipeline.
     // Fail closed if Apify cannot provide the count: never risk exceeding the account concurrency limit.
@@ -464,6 +497,7 @@ Deno.serve(async (req: Request) => {
       status: hasFailure ? "partial" : hasRunning ? "running" : "success",
       activeActorRuns: activeCount,
       maxConcurrentRuns,
+      category: requestedCategory,
       selectedActor: requestedActorId,
       maxTotalChargeUsdPerActor: maxCost,
       results,

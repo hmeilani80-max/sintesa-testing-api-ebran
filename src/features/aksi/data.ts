@@ -26,6 +26,8 @@ export type ProductionContent = {
   slides: { label: string; text: string }[]; highlights: { value: string; label: string }[]; caption: string;
   duration: number; format: "9:16" | "16:9"; voiceOver: boolean; voice: string; transcript: string;
   assetUrl?: string | undefined; assetGenerationId?: string | undefined;
+  aiProvider?: "Gemini" | "Luma" | "OpenAI" | "Anthropic" | "Grok" | undefined;
+  aiModel?: string | undefined; generatedAt?: string | undefined;
 };
 export type HistoryEntry = { version: number; label: "Generated" | "Regenerated" | "Edited" | "Diajukan" | "Approved" | "Perlu Revisi" | "Ditolak"; at: string };
 export type ProductionItem = {

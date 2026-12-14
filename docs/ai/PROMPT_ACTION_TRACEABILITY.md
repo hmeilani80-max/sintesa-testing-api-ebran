@@ -92,8 +92,9 @@ Tidak semua action di aplikasi memakai prompt:
 - Provider/model: Gemini; `GEMINI_API_KEY`, `GEMINI_MODEL` atau `gemini-2.5-flash`.
 - Output: teks caption, bukan JSON.
 - Validasi: output caption tidak kosong; batas 280 karakter ditegakkan khusus X; batas karakter platform lain hanya ditulis di prompt, belum ditegakkan secara konsisten oleh validator.
-- Simpan: perlu telusuri handler wizard/context apakah caption tersimpan ke relational child row dan snapshot; jangan menyamakan return dari server function dengan persistensi.
-- Status: prompt call nyata di source; persistensi per caption dan reload perlu verifikasi.
+- Simpan: wizard mengumpulkan hasil ke state `posts`; tombol selesai meneruskan `posts` ke `createCampaign`; repository kampanye menyimpan snapshot dan child rows melalui jalur persistensi kampanye.
+- Reload: repository memulihkan campaign snapshot dan status child post; perlu uji bahwa caption yang dihasilkan identik setelah reload dan tidak tertimpa snapshot lama.
+- Status: prompt call dan handoff ke persistensi kampanye terbukti dari source; runtime/reload tetap perlu verifikasi.
 
 ## 2. Prompt teknis/non-konten
 

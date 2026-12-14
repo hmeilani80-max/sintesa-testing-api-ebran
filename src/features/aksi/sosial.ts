@@ -5,6 +5,7 @@ export const PURPOSES = ["Diseminasi Informasi", "Klarifikasi", "Penguatan Infor
 
 /** Which platforms each social asset type is suited to. */
 export const PLATFORM_FIT: Partial<Record<OutputType, string[]>> = {
+  "News Article": ["Facebook"],
   "Video Pendek": ["TikTok", "Instagram", "YouTube", "Facebook"],
   Carousel: ["Instagram", "Facebook", "X"],
   Infografis: ["X", "Instagram", "Facebook"],
@@ -85,7 +86,7 @@ export const selectable = (a: Pick<SocialAccount, "status">) => a.status === "Re
 
 export type Timing = { mode: "Segera" | "Jadwal"; start: string; end: string; from: string; to: string; windows?: { from: string; to: string }[] | undefined };
 export type PrepStatus = "Belum Disiapkan" | "Siap" | "Diedit";
-export type PostStatus = "Ready" | "Scheduled" | "Publishing" | "Published" | "Failed" | "Cancelled";
+export type PostStatus = "Ready" | "Scheduled" | "Publishing" | "Published" | "Failed" | "Cancelled" | "Needs Reconciliation";
 export type Post = { id: string; accountId: string; handle: string; platform: string; assetId: string; assetType: OutputType; assetTitle: string; date: string; time: string; caption: string; hashtags: string[]; variant: number; prep: PrepStatus; exec: PostStatus; actual?: string | undefined; reason?: string | undefined };
 export type DistStatus = "Draft" | "Menunggu Persetujuan" | "Perlu Perubahan" | "Disetujui" | "Dijadwalkan" | "Sedang Berjalan" | "Selesai" | "Ditolak" | "Dibatalkan";
 export type DistLog = { at: string; text: string };

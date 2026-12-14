@@ -46,6 +46,7 @@ jobs:
         run: >-
           bunx eslint
           src/features/strategi/prompt-studio.tsx
+          src/features/strategi/strategi-ai.functions.ts
           --rule 'prettier/prettier: off'
       - name: Lint changed Kalender & Tugas files
         run: >-

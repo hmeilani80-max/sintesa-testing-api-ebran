@@ -6,7 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
-import type { PromptApproval, PromptStage, PromptVersion } from "./prompt-studio.types";
+import type { PromptApproval, PromptStage, PromptVersion, StrategyAiRunRecord } from "./prompt-studio.types";
+import { runStrategyPromptStage } from "./strategi-ai.functions";
 
 // Supabase generated types do not yet include the Strategi prompt tables/RPCs.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -20,7 +21,7 @@ const STAGES: PromptStage[] = [
  { id:"action_plan",title:"06 · Rencana aksi & handoff",group:"Eksekusi",purpose:"Mengusulkan rencana kerja yang dapat ditinjau sebelum diteruskan ke Aksi.",inputs:["Strategi dan versi","Pendekatan terpilih","Materi yang disetujui","Kanal dan batas kapasitas"],outputs:["Daftar tugas usulan","Prioritas dan dependensi","Kriteria selesai","Catatan handoff"],guardrails:["AI tidak membuat handoff atau mengubah status.","Sumber strategi/version harus dipertahankan.","Eksekusi memerlukan tindakan eksplisit pengguna."],prompt:"PERAN\nAnda membantu merancang daftar tugas pelaksanaan strategi.\n\nINPUT\n{{strategy_snapshot}}\n{{approved_messages}}\n{{channel_constraints}}\n\nTUGAS\nUsulkan tugas dengan tujuan, jenis output, kanal, prioritas, dependensi, kebutuhan persetujuan, dan kriteria selesai.\n\nOUTPUT\nJSON: proposed_tasks[{title,type,channels[],priority,dependencies[],approval_required,acceptance_criteria}], risks[], unresolved_questions[].\n\nBATASAN\nJangan membuat record Aksi, menjalankan publikasi, mengubah status, atau menghapus provenance. Handoff hanya dilakukan setelah konfirmasi pengguna."}
 ];
 
-export function StrategyPromptStudio() {
+export function StrategyPromptStudio({ strategySnapshot }: { strategySnapshot: Record<string, unknown> }) {
  const [selectedId,setSelectedId]=useState("context");
  const [query,setQuery]=useState("");
  const [drafts,setDrafts]=useState<Record<string,string>>({});
@@ -33,21 +34,26 @@ export function StrategyPromptStudio() {
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState<string|null>(null);
  const [message,setMessage]=useState<string|null>(null);
+ const [runs,setRuns]=useState<StrategyAiRunRecord[]>([]);
+ const [runBusy,setRunBusy]=useState(false);
+ const [runError,setRunError]=useState<string|null>(null);
+ const [latestResult,setLatestResult]=useState<Record<string,unknown>|null>(null);
  const selected=STAGES.find(s=>s.id===selectedId)??STAGES[0];
  const draft=drafts[selected.id]??selected.prompt;
  const visible=useMemo(()=>STAGES.filter(s=>(s.title+" "+s.group+" "+s.purpose).toLowerCase().includes(query.toLowerCase())),[query]);
  const refresh=useCallback(async()=>{
   setLoading(true);setError(null);
-  const [v,u,a]=await Promise.all([
+  const [v,u,a,runResult]=await Promise.all([
    db.from("strategi_prompt_versions").select("id,stage_key,stage_title,version_no,prompt_text,metadata,created_by,created_at").eq("stage_key",selected.id).order("version_no",{ascending:false}),
    supabase.auth.getUser(),
-   db.from("strategi_prompt_active").select("version_id").eq("stage_key",selected.id).maybeSingle()
+   db.from("strategi_prompt_active").select("version_id").eq("stage_key",selected.id).maybeSingle(),
+   db.from("strategi_ai_runs").select("id,stage_key,prompt_version_id,provider,model,result,review_status,created_at").eq("stage_key",selected.id).order("created_at",{ascending:false}).limit(10)
   ]);
-  if(v.error||a.error){setError(v.error?.message??a.error?.message??"Gagal memuat riwayat prompt.");setLoading(false);return;}
+  if(v.error||a.error||runResult.error){setError(v.error?.message??a.error?.message??runResult.error?.message??"Gagal memuat riwayat prompt.");setLoading(false);return;}
   const rows=v.data??[];const ids=rows.map((r:PromptVersion)=>r.id);
   const ar=ids.length?await db.from("strategi_prompt_approvals").select("id,version_id,decision,reviewer_id,note,reviewed_at").in("version_id",ids).order("reviewed_at",{ascending:false}):{data:[],error:null};
   if(ar.error)setError(ar.error.message);
-  setVersions(rows);setApprovals(ar.data??[]);setActiveVersionId(a.data?.version_id??null);setUserId(u.data.user?.id??null);
+  setVersions(rows);setApprovals(ar.data??[]);setActiveVersionId(a.data?.version_id??null);setUserId(u.data.user?.id??null);setRuns((runResult.data??[]) as StrategyAiRunRecord[]);
   const active=rows.find((r:PromptVersion)=>r.id===a.data?.version_id);
   if(active)setDrafts((p)=>({...p,[selected.id]:active.prompt_text}));
   setLoading(false);
@@ -58,6 +64,17 @@ export function StrategyPromptStudio() {
   const {error:e}=await db.rpc("strategi_submit_prompt_version",{p_stage_key:selected.id,p_stage_title:selected.title,p_prompt_text:draft,p_metadata:{group:selected.group,purpose:selected.purpose,inputs:selected.inputs,outputs:selected.outputs,guardrails:selected.guardrails}});
   if(e)setError(e.message);else{setMessage("Versi baru diajukan. Versi aktif tidak berubah sebelum reviewer independen menyetujui.");await refresh();}
   setBusy(false);
+ }
+ async function runStage(){
+  if(!activeVersionId)return;
+  setRunBusy(true);setRunError(null);setLatestResult(null);
+  try{
+   const result=await runStrategyPromptStage({data:{stageKey:selected.id,strategySnapshot}});
+   setLatestResult(result.result);
+   await refresh();
+  }catch(cause){
+   setRunError(cause instanceof Error?cause.message:"Gemini gagal menjalankan tahap Strategi.");
+  }finally{setRunBusy(false);}
  }
  async function review(id:string,decision:"approved"|"rejected"){
   setBusy(true);setError(null);setMessage(null);
@@ -74,10 +91,13 @@ export function StrategyPromptStudio() {
     <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs text-muted-foreground">{selected.group}</p><h3 className="text-lg font-semibold">{selected.title}</h3><p className="mt-1 max-w-2xl text-sm text-muted-foreground">{selected.purpose}</p></div><Badge variant="outline">{active?"Versi aktif v"+active.version_no:"Belum ada versi aktif"}</Badge></div>
     <div className="grid gap-3 lg:grid-cols-2"><div className="rounded-lg border p-3"><p className="text-xs font-semibold">Input yang dibutuhkan</p><ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">{selected.inputs.map(x=><li key={x}>{x}</li>)}</ul></div><div className="rounded-lg border p-3"><p className="text-xs font-semibold">Output yang diharapkan</p><ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-muted-foreground">{selected.outputs.map(x=><li key={x}>{x}</li>)}</ul></div></div>
     <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3"><p className="text-xs font-semibold">Guardrails wajib</p><ul className="mt-2 list-disc space-y-1 pl-4 text-xs">{selected.guardrails.map(x=><li key={x}>{x}</li>)}</ul><p className="mt-2 text-[11px] text-muted-foreground">Guardrails backend, validasi sumber, dan persetujuan Aksi tetap berada di luar editor prompt.</p></div>
-    <div className="space-y-2"><Label htmlFor="strategi-prompt-editor">Instruksi prompt · {draft.length.toLocaleString("id-ID")} karakter</Label><Textarea id="strategi-prompt-editor" value={draft} onChange={e=>setDrafts(p=>({...p,[selected.id]:e.target.value}))} rows={18} className="min-h-[360px] font-mono text-xs leading-5"/><div className="flex flex-wrap items-center gap-2"><Button onClick={submit} disabled={busy||!draft.trim()||draft.length>20000}>Ajukan versi untuk persetujuan</Button><Button variant="outline" onClick={()=>setDrafts(p=>({...p,[selected.id]:active?.prompt_text??selected.prompt}))}>Pulihkan versi aktif/default</Button><span className="text-xs text-muted-foreground">Maksimum 20.000 karakter.</span></div></div>
+    <div className="space-y-2"><Label htmlFor="strategi-prompt-editor">Instruksi prompt · {draft.length.toLocaleString("id-ID")} karakter</Label><Textarea id="strategi-prompt-editor" value={draft} onChange={e=>setDrafts(p=>({...p,[selected.id]:e.target.value}))} rows={18} className="min-h-[360px] font-mono text-xs leading-5"/><div className="flex flex-wrap items-center gap-2"><Button onClick={submit} disabled={busy||!draft.trim()||draft.length>20000}>Ajukan versi untuk persetujuan</Button><Button variant="outline" onClick={runStage} disabled={runBusy||!activeVersionId}>{runBusy?"Menjalankan Gemini…":"Jalankan Gemini (manual)"}</Button><Button variant="outline" onClick={()=>setDrafts(p=>({...p,[selected.id]:active?.prompt_text??selected.prompt}))}>Pulihkan versi aktif/default</Button><span className="text-xs text-muted-foreground">Maksimum 20.000 karakter.</span></div></div>
     {error&&<p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}{message&&<p role="status" className="rounded-md bg-primary/5 p-3 text-sm">{message}</p>}
+    {runError&&<p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">{runError}</p>}
+    {latestResult&&<div className="space-y-2 rounded-lg border p-3"><h4 className="text-sm font-semibold">Hasil AI · perlu tinjauan manusia</h4><pre className="max-h-[420px] overflow-auto whitespace-pre-wrap rounded-md bg-muted p-3 text-xs">{JSON.stringify(latestResult,null,2)}</pre></div>}
+    <div className="space-y-3"><div><h4 className="text-sm font-semibold">Riwayat eksekusi Gemini</h4><p className="text-xs text-muted-foreground">10 eksekusi terakhir untuk tahap ini. Semua hasil tersimpan sebagai needs_review.</p></div>{runs.length===0?<p className="text-xs text-muted-foreground">Belum ada eksekusi AI.</p>:runs.map(run=><article key={run.id} className="rounded-md border p-3"><div className="flex flex-wrap justify-between gap-2"><p className="text-xs font-semibold">{run.provider} · {run.model}</p><Badge variant="outline">{run.review_status}</Badge></div><p className="mt-1 text-[11px] text-muted-foreground">{new Date(run.created_at).toLocaleString("id-ID")} · versi prompt {versions.find(v=>v.id===run.prompt_version_id)?.version_no??"tersimpan"}</p><pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap text-[11px] text-muted-foreground">{JSON.stringify(run.result,null,2)}</pre></article>)}</div>
     <div className="space-y-3"><div><h4 className="text-sm font-semibold">Riwayat versi & persetujuan</h4><p className="text-xs text-muted-foreground">Versi tersimpan tidak dapat diedit. Penulis tidak dapat menyetujui versinya sendiri.</p></div>{loading?<p className="text-xs text-muted-foreground">Memuat riwayat…</p>:versions.length===0?<p className="rounded-md border border-dashed p-4 text-xs text-muted-foreground">Belum ada versi tersimpan untuk tahap ini.</p>:versions.map(v=>{const approval=approvals.find(a=>a.version_id===v.id);const isActive=v.id===activeVersionId;return <article key={v.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold">Versi {v.version_no} {isActive&&<Badge className="ml-2">Aktif</Badge>}</p><p className="text-[11px] text-muted-foreground">{new Date(v.created_at).toLocaleString("id-ID")} · {v.created_by===userId?"Diajukan oleh Anda":"Diajukan anggota workspace"}</p></div><Badge variant="outline">{approval?.decision==="approved"?"Disetujui":approval?.decision==="rejected"?"Ditolak":"Menunggu persetujuan"}</Badge></div><p className="mt-2 line-clamp-3 whitespace-pre-wrap text-xs text-muted-foreground">{v.prompt_text}</p>{!approval&&v.created_by!==userId&&<div className="mt-3 space-y-2"><Label>Catatan reviewer (opsional)</Label><Input value={reviewNote} onChange={e=>setReviewNote(e.target.value)} placeholder="Catatan persetujuan / penolakan"/><div className="flex gap-2"><Button size="sm" disabled={busy} onClick={()=>review(v.id,"approved")}>Setujui & aktifkan</Button><Button size="sm" variant="outline" disabled={busy} onClick={()=>review(v.id,"rejected")}>Tolak</Button></div></div>}</article>})}</div>
-    <div className="rounded-lg border border-border bg-muted/20 p-3"><p className="text-xs font-semibold">Status integrasi runtime</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Penyimpanan, versi, dan persetujuan prompt tersedia pada tahap ini. Pemanggilan AI produksi belum diaktifkan dari editor; tiap action Strategi harus dihubungkan ke versi aktif melalui backend dan diuji dengan provider server-side sebelum statusnya dinyatakan aktif.</p></div>
+    <div className="rounded-lg border border-border bg-muted/20 p-3"><p className="text-xs font-semibold">Status integrasi runtime</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Pemanggilan Gemini hanya terjadi setelah operator menekan tombol manual dan tersedia versi prompt yang disetujui. Hasil disimpan sebagai draf needs_review; tidak mengubah Strategi, membuat handoff, mempublikasikan konten, atau menyentuh EWS. Panggilan memerlukan GEMINI_API_KEY di environment server.</p></div>
    </div>
   </div>
  </section>;

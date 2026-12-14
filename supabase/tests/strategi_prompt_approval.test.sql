@@ -1,5 +1,5 @@
 BEGIN;
-SELECT plan(11);
+SELECT plan(16);
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.strategi_prompt_versions'::regclass),'Strategi prompt versions has RLS');
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.strategi_prompt_approvals'::regclass),'Strategi prompt approvals has RLS');
 SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.strategi_prompt_active'::regclass),'Strategi active prompt pointer has RLS');
@@ -11,5 +11,10 @@ SELECT ok((SELECT prosecdef FROM pg_proc WHERE oid='public.strategi_submit_promp
 SELECT ok((SELECT pg_get_functiondef('public.strategi_review_prompt_version(uuid,text,text)'::regprocedure) LIKE '%v_author=v_user%'),'Author self-approval is blocked');
 SELECT ok((SELECT pg_get_functiondef('public.strategi_review_prompt_version(uuid,text,text)'::regprocedure) LIKE '%strategi_prompt_active%'),'Only review RPC activates approved prompt versions');
 SELECT ok(to_regclass('public.situasi_ews') IS NOT NULL AND to_regclass('public.situasi_observations') IS NOT NULL,'EWS tables remain present and untouched by Strategi prompt objects');
+SELECT ok((SELECT relrowsecurity FROM pg_class WHERE oid='public.strategi_ai_runs'::regclass),'Strategi AI run artifacts have RLS');
+SELECT ok(has_table_privilege('authenticated','public.strategi_ai_runs','SELECT') AND has_table_privilege('authenticated','public.strategi_ai_runs','INSERT'),'Authenticated users can read and insert their own AI run artifacts');
+SELECT ok(NOT has_table_privilege('authenticated','public.strategi_ai_runs','UPDATE') AND NOT has_table_privilege('authenticated','public.strategi_ai_runs','DELETE'),'AI run artifacts cannot be updated or deleted');
+SELECT ok(NOT has_table_privilege('anon','public.strategi_ai_runs','SELECT') AND NOT has_table_privilege('anon','public.strategi_ai_runs','INSERT'),'Anonymous users cannot access AI run artifacts');
+SELECT ok(EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='strategi_ai_runs' AND policyname='strategi_ai_runs_insert_own' AND with_check LIKE '%created_by%'),'AI run insert policy enforces creator ownership');
 SELECT * FROM finish();
 ROLLBACK;

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { generateProductionContent } from "./ai-writer.functions";
 import { generateSocialCaption } from "./social-ai.functions";
@@ -342,6 +343,19 @@ export function AksiProvider({ children }: { children: ReactNode }) {
   const setLog = field(setCloud, "log");
   const audit = (text: string) => setLog((cur) => [{ at: now(), text }, ...cur].slice(0, 30));
   const patch = (id: string, fn: (p: ProductionItem) => ProductionItem) => setProductions((cur) => cur.map((p) => (p.id === id ? { ...fn(p), updated: "Baru saja" } : p)));
+  const persistProductionMutation = async (
+    id: string,
+    update: (current: ProductionItem) => ProductionItem,
+  ) => {
+    const current = productionsRef.current.find((item) => item.id === id);
+    if (!current) throw new Error("Produksi tidak ditemukan.");
+    const next = { ...update(current), updated: "Baru saja" };
+    // Persist and verify through the server before reflecting editorial changes in the UI.
+    await saveProductionItem({ data: next });
+    setProductions((items) => items.map((item) => item.id === id ? next : item));
+    productionsRef.current = productionsRef.current.map((item) => item.id === id ? next : item);
+    return next;
+  };
   const editCampaign = (id: string, fn: (c: Campaign) => Campaign) => setCampaigns((cur) => cur.map((c) => (c.id === id ? fn(c) : c)));
   const hist = (p: ProductionItem, label: HistoryEntry["label"], version = p.version): HistoryEntry[] => [...p.history, { version, label, at: now() }];
 
@@ -484,7 +498,14 @@ export function AksiProvider({ children }: { children: ReactNode }) {
         const items = buildItems(brief, availableTypes, origin, 21 + productions.length);
         setProductions((cur) => [...items, ...cur]);
         audit(`${items.length} item Produksi dibuat dari ${origin.source === "Strategi" ? `Strategi “${origin.strategyTitle}”` : "brief manual"}`);
-        for (const it of items) void runGeneration(it.id, undefined, it).catch(() => undefined);
+        for (const item of items) {
+          // Store the initial Draft first so failed provider calls never leave an untracked UI-only item.
+          void saveProductionItem({ data: item }).then(() => runGeneration(item.id, undefined, item)).catch((error: unknown) => {
+            console.error("[Produksi] Gagal menyimpan draft awal atau memulai generasi.", error);
+            setProductions((current) => current.map((candidate) => candidate.id === item.id ? { ...candidate, status: "Draft" } : candidate));
+            toast.error("Draft Produksi gagal disimpan atau generasi tidak dapat dimulai. Periksa koneksi dan konfigurasi AI.");
+          });
+        }
         return items.map((i) => i.id);
       },
       generate: (id, settings) => {
@@ -493,7 +514,7 @@ export function AksiProvider({ children }: { children: ReactNode }) {
       },
       saveContent: (id, content) => {
         if (databaseLoadStatus !== "loaded") return;
-        patch(id, (p) => {
+        void persistProductionMutation(id, (p) => {
           const at = now();
           const nextVersion = p.version + 1;
           return {
@@ -502,55 +523,48 @@ export function AksiProvider({ children }: { children: ReactNode }) {
             version: nextVersion,
             history: hist(p, "Edited", nextVersion),
           };
+        }).catch((error: unknown) => {
+          console.error("[Produksi] Gagal menyimpan hasil edit.", error);
+          toast.error("Perubahan konten gagal disimpan. Konten sebelumnya tetap tersimpan.");
         });
       },
       submit: (id) => {
         if (databaseLoadStatus !== "loaded") return;
-
-        const production = productions.find((item) => item.id === id);
+        const production = productionsRef.current.find((item) => item.id === id);
         if (!production || !canSubmit(production)) return;
-
-        patch(id, (item) => ({
+        void persistProductionMutation(id, (item) => ({
           ...applySubmit(
             item,
-            item.submittedBy ??
-              (item.type === "News Article"
-                ? "Tim Editorial"
-                : "Tim Produksi"),
+            item.submittedBy ?? (item.type === "News Article" ? "Tim Editorial" : "Tim Produksi"),
             now(),
             item.version,
           ),
           reviewNote: undefined,
           history: hist(item, "Diajukan"),
-        }));
-
-        audit(
-          `${production.title} v${production.version} diajukan ke Persetujuan`,
-        );
+        })).then((saved) => {
+          audit(saved.title + " v" + saved.version + " diajukan ke Persetujuan");
+        }).catch((error: unknown) => {
+          console.error("[Persetujuan] Gagal menyimpan pengajuan Produksi.", error);
+          toast.error("Pengajuan gagal disimpan. Status persetujuan belum berubah.");
+        });
       },
-
       decide: (ref, decision, note) => {
         if (ref.kind === "Konten" && databaseLoadStatus !== "loaded") return;
 
         const at = now();
 
         if (ref.kind === "Konten") {
-          patch(ref.id, (production) => ({
-            ...applyDecision(
-              production,
-              decision,
-              at,
-              production.version,
-              note,
-            ),
+          void persistProductionMutation(ref.id, (production) => ({
+            ...applyDecision(production, decision, at, production.version, note),
             reviewNote: note,
-            history: hist(
-              production,
-              decision === "Disetujui" ? "Approved" : decision,
-            ),
-          }));
+            history: hist(production, decision === "Disetujui" ? "Approved" : decision),
+          })).then((saved) => {
+            audit("Konten " + saved.id + ": " + decision + (note ? " — “" + note + "”" : ""));
+          }).catch((error: unknown) => {
+            console.error("[Persetujuan] Gagal menyimpan keputusan Produksi.", error);
+            toast.error("Keputusan persetujuan gagal disimpan. Status konten tidak diubah.");
+          });
         }
-
         if (ref.kind === "Distribusi Sosial") {
           setCampaigns((current) =>
             current.map((campaign) => {

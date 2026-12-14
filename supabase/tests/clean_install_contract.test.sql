@@ -3,7 +3,7 @@
 -- Assertions only: no application data is inserted, updated, or deleted.
 
 BEGIN;
-SELECT plan(76);
+SELECT plan(77);
 
 SELECT ok(to_regclass('public.app_state') IS NOT NULL, 'app_state exists');
 SELECT ok(to_regclass('public.production_approval_events') IS NOT NULL, 'production_approval_events exists');
@@ -17,6 +17,7 @@ SELECT ok(to_regclass('public.situasi_account_uploads') IS NOT NULL, 'situasi_ac
 SELECT ok(to_regclass('public.situasi_actors') IS NOT NULL, 'situasi_actors exists');
 SELECT ok(to_regclass('public.situasi_apify_ingestion_runs') IS NOT NULL, 'situasi_apify_ingestion_runs exists');
 SELECT ok(to_regclass('public.situasi_apify_items') IS NOT NULL, 'situasi_apify_items exists');
+SELECT ok(to_regclass('public.situasi_ai_extractions') IS NOT NULL, 'situasi_ai_extractions exists');
 SELECT ok(to_regclass('public.situasi_clusters') IS NOT NULL, 'situasi_clusters exists');
 SELECT ok(to_regclass('public.situasi_comments') IS NOT NULL, 'situasi_comments exists');
 SELECT ok(to_regclass('public.situasi_ews') IS NOT NULL, 'situasi_ews exists');
@@ -49,8 +50,8 @@ SELECT is(
   (SELECT count(*)::integer FROM pg_class c
    JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')),
-  45,
-  'public schema includes baseline, Arsip, handoff, and prompt governance tables'
+  46,
+  'public schema includes baseline, Arsip, handoff, prompt governance, and extraction tables'
 );
 
 SELECT ok(
@@ -99,8 +100,8 @@ SELECT is(
    JOIN pg_namespace n ON n.oid = c.relnamespace
    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
      AND left(c.relname, 8) = 'situasi_'),
-  25,
-  'Situasi schema contains baseline tables plus prompt governance tables'
+  26,
+  'Situasi schema includes baseline tables, prompt governance, and AI extraction results'
 );
 
 SELECT is(
@@ -108,8 +109,8 @@ SELECT is(
    JOIN pg_class t ON t.oid = c.conrelid
    JOIN pg_namespace n ON n.oid = t.relnamespace
    WHERE n.nspname = 'public' AND left(t.relname, 8) = 'situasi_'),
-  79,
-  'Situasi constraints include prompt version and approval constraints'
+  90,
+  'Situasi constraints include prompt governance and AI extraction provenance constraints'
 );
 
 SELECT is(
@@ -119,8 +120,8 @@ SELECT is(
        SELECT 1 FROM pg_constraint c
        WHERE c.conindid = to_regclass('public.' || quote_ident(i.indexname))
      )),
-  30,
-  'Situasi non-constraint indexes match the production catalog inventory'
+  31,
+  'Situasi non-constraint indexes include the extraction source lookup index'
 );
 
 SELECT ok(to_regprocedure('public.refresh_situasi_ews_for_topic(text)') IS NOT NULL,

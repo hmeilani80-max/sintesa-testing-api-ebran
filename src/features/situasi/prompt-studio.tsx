@@ -197,7 +197,7 @@ export function SituationPromptStudio() {
           <h2 id="situasi-prompt-studio-title" className="text-xl font-semibold">Prompt Studio & Peta Pemrosesan</h2>
           <p className="mt-1 max-w-3xl text-sm leading-6 text-muted-foreground">Telusuri setiap tahap dari sumber data sampai ringkasan operator. Pilih tahap di kiri untuk melihat input, sumber, instruksi, keluaran, aturan, dan dependensinya.</p>
         </div>
-        <Badge variant="outline" className="gap-1"><LockKeyhole className="size-3" /> Rancangan UI · belum terhubung ke penyimpanan prompt</Badge>
+        <Badge variant="outline" className="gap-1"><LockKeyhole className="size-3" /> Versi & persetujuan · Supabase</Badge>
       </div>
 
       <div className="grid min-h-[760px] gap-0 overflow-hidden rounded-xl border border-border bg-card xl:grid-cols-[310px_minmax(0,1fr)]">
@@ -265,7 +265,7 @@ export function SituationPromptStudio() {
             </section> : <div className="rounded-lg border border-border bg-muted/20 p-3 text-xs text-muted-foreground">Tahap ini berjalan deterministik. Instruksinya bersifat dokumentasi dan tidak dapat diajukan sebagai prompt AI. Ini mencegah prompt mengubah filter atau perhitungan EWS.</div>}
             {selected.id === "extract" && <SituationExtractionRunner />}
             <div className="flex flex-wrap items-center gap-2 rounded-lg bg-muted/30 p-3 text-xs"><GitBranch className="size-4 shrink-0 text-primary" /><span className="font-medium">Tahap berikutnya:</span><span className="text-muted-foreground">{selected.next}</span><ArrowDown className="ml-auto size-4 text-muted-foreground" /></div>
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5"><strong className="flex items-center gap-2 font-semibold"><AlertCircle className="size-4" /> Batas implementasi saat ini</strong><p className="mt-1 text-muted-foreground">Versi prompt tersimpan sebagai usulan dan memiliki riwayat persetujuan. Integrasi pemanggilan prompt ke backend dilakukan bertahap; sebelum tahap AI diaktifkan, versi yang disetujui saja yang boleh dibaca backend. Tahap deterministik dan perhitungan EWS tidak diubah.</p></div>
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-xs leading-5"><strong className="flex items-center gap-2 font-semibold"><AlertCircle className="size-4" /> Batas implementasi rollout</strong><p className="mt-1 text-muted-foreground">Versi prompt tersimpan sebagai usulan dan memiliki riwayat persetujuan. Integrasi pemanggilan prompt ke backend dilakukan bertahap; sebelum tahap AI diaktifkan, versi yang disetujui saja yang boleh dibaca backend. Tahap deterministik dan perhitungan EWS tidak diubah.</p></div>
           </div>
         </div>
       </div>

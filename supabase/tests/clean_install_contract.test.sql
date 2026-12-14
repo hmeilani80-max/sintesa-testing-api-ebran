@@ -205,7 +205,7 @@ SELECT is(
 SELECT is(
   (SELECT count(*)::integer FROM pg_policies
    WHERE schemaname='public' AND left(tablename,8)<>'situasi_' AND tablename <> 'arsip_items'
-     AND tablename NOT IN ('strategi_strategy_versions','strategi_action_handoffs')),
+     AND tablename NOT IN ('strategi_strategy_versions','strategi_action_handoffs','strategi_ai_runs')),
   42,
   'non-Situasi RLS policies match the clean-install migration chain'
 );

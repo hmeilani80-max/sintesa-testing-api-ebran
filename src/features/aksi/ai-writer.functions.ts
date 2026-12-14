@@ -79,5 +79,5 @@ export const generateProductionContent = createServerFn({ method: "POST" })
         throw new Error("Format keluaran News Article tidak sesuai. Silakan generate ulang.");
       }
     }
-    return content;
+    return { ...content, aiProvider: "Gemini" as const, aiModel: model, generatedAt: new Date().toISOString() };
   });

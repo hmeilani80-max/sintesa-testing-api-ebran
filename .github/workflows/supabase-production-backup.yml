@@ -1,0 +1,112 @@
+name: Supabase production encrypted backup (Free Plan)
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Weekly Monday 01:00 WIB (Sunday 18:00 UTC).
+    - cron: "0 18 * * 0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sintesa-production-database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Export, encrypt, and verify production database
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate required secrets
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${SUPABASE_DB_URL}" ]]; then
+            echo "::error::Missing repository secret SUPABASE_DB_URL."
+            exit 1
+          fi
+          if [[ -z "${BACKUP_ENCRYPTION_PASSPHRASE}" || ${#BACKUP_ENCRYPTION_PASSPHRASE} -lt 32 ]]; then
+            echo "::error::Missing BACKUP_ENCRYPTION_PASSPHRASE or passphrase is shorter than 32 characters."
+            exit 1
+          fi
+          echo "Required secret presence and passphrase length verified."
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+
+      - name: Export, encrypt, and verify database dumps
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          BACKUP_ENCRYPTION_PASSPHRASE: ${{ secrets.BACKUP_ENCRYPTION_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          umask 077
+
+          BACKUP_ROOT="$RUNNER_TEMP/sintesa-production-backup"
+          PLAIN_DIR="$BACKUP_ROOT/plain"
+          ENCRYPTED_DIR="$BACKUP_ROOT/encrypted"
+          PASSPHRASE_FILE="$RUNNER_TEMP/sintesa-backup-passphrase"
+          mkdir -p "$PLAIN_DIR" "$ENCRYPTED_DIR"
+          trap 'rm -rf "$PLAIN_DIR" "$PASSPHRASE_FILE"' EXIT
+          printf '%s' "$BACKUP_ENCRYPTION_PASSPHRASE" > "$PASSPHRASE_FILE"
+          unset BACKUP_ENCRYPTION_PASSPHRASE
+
+          # Supabase CLI applies Supabase-specific pg_dump filtering.
+          # These are logical exports only; this workflow does not run SQL against production.
+          supabase db dump --db-url "$SUPABASE_DB_URL" --file "$PLAIN_DIR/roles.sql" --role-only
+          supabase db dump --db-url "$SUPABASE_DB_URL" --file "$PLAIN_DIR/schema.sql"
+          supabase db dump --db-url "$SUPABASE_DB_URL" --file "$PLAIN_DIR/data.sql" --use-copy --data-only
+
+          for dump in roles schema data; do
+            file="$PLAIN_DIR/$dump.sql"
+            if [[ ! -s "$file" ]]; then
+              echo "::error::The $dump dump is missing or empty."
+              exit 1
+            fi
+
+            gpg --batch --yes --quiet --pinentry-mode loopback \
+              --passphrase-file "$PASSPHRASE_FILE" \
+              --symmetric --cipher-algo AES256 \
+              --output "$ENCRYPTED_DIR/$dump.sql.gpg" "$file"
+
+            # Verify each encrypted file can be decrypted with the configured key.
+            gpg --batch --yes --quiet --pinentry-mode loopback \
+              --passphrase-file "$PASSPHRASE_FILE" \
+              --decrypt "$ENCRYPTED_DIR/$dump.sql.gpg" \
+              --output /dev/null
+          done
+
+          {
+            echo "SINTESA production logical backup"
+            echo "created_utc=$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+            echo "repository_commit=$GITHUB_SHA"
+            echo "supabase_cli_version=$(supabase --version)"
+            echo "postgres_exports=roles,schema,data"
+            echo "encryption=GPG symmetric AES-256"
+            echo "restore_test=each encrypted dump decrypted successfully to /dev/null"
+            echo
+            sha256sum "$ENCRYPTED_DIR"/*.gpg
+          } > "$ENCRYPTED_DIR/MANIFEST.txt"
+
+          # Remove plaintext before the artifact upload step.
+          rm -rf "$PLAIN_DIR"
+          echo "Encrypted exports and decryption checks completed."
+
+      - name: Upload encrypted backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sintesa-production-db-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/sintesa-production-backup/encrypted/
+          if-no-files-found: error
+          retention-days: 14

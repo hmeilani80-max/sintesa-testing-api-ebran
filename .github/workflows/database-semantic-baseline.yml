@@ -159,6 +159,14 @@ jobs:
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/migrations/20261218000000_situasi_ai_extractions.sql"
 
+      - name: Apply Strategi prompt version and approval migration to disposable database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file "$GITHUB_WORKSPACE/supabase/migrations/20261219000000_strategi_prompt_version_approval.sql"
+
       - name: Run pgTAP catalog contract
         working-directory: /tmp/sintesa-semantic-baseline
         run: supabase test db

@@ -37,6 +37,7 @@ function DistribusiSosial() {
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
         {["Draft", "Menunggu Persetujuan", "Dijadwalkan", "Sedang Berjalan", "Selesai"].map((s) => <Stat key={s} value={count(s)} label={s} />)}
       </div>
+      <p className="mb-3 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs leading-5 text-muted-foreground">Status di daftar ini adalah status alur kerja kampanye. Status “Selesai” tidak dengan sendirinya membuktikan setiap post sudah tayang di platform. Verifikasi publikasi dilakukan pada status eksekusi masing-masing post dan URL publikasinya.</p>
       <div className="mb-3 flex flex-wrap gap-2">
         <select aria-label="Status" className={selectCls} value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">Status: Semua</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
         <select aria-label="Platform" className={selectCls} value={f.platform} onChange={(e) => setF({ ...f, platform: e.target.value })}><option value="">Platform: Semua</option>{SOCIAL_PLATFORMS.map((s) => <option key={s}>{s}</option>)}</select>

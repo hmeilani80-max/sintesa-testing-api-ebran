@@ -6,7 +6,7 @@ type Value = {
   items: ArsipItem[];
   loading: boolean;
   error: string | null;
-  addItem: (item: ArsipItem) => Promise<void>;
+  addItem: (item: ArsipItem, file?: File) => Promise<void>;
 };
 
 // Keep one context instance across hot reloads so provider and consumers always match.
@@ -37,9 +37,10 @@ export function ArsipProvider({ children }: { children: ReactNode }) {
     return () => { active = false; };
   }, []);
 
-  const addItem = useCallback(async (item: ArsipItem) => {
-    await saveArsipItem(item);
-    setItems((current) => [item, ...current.filter((entry) => entry.id !== item.id)]);
+  const addItem = useCallback(async (item: ArsipItem, file?: File) => {
+    await saveArsipItem(item, file);
+    const savedItem = file ? { ...item, storagePath: `shared/${item.id}/${file.name.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(-180) || "document"}`, originalFileName: file.name, downloadable: true } : item;
+    setItems((current) => [savedItem, ...current.filter((entry) => entry.id !== item.id)]);
     setError(null);
   }, []);
 

@@ -8,15 +8,46 @@ export async function loadSocialCampaigns(): Promise<Campaign[] | null> {
   if (authError) throw authError;
   if (!auth.user) return null;
 
-  const { data, error } = await supabase
+  const { data, error } = await (supabase as any)
     .from("social_campaigns")
-    .select("snapshot")
+    .select("id,legacy_id,snapshot")
     .order("updated_at", { ascending: false });
   if (error) throw error;
 
-  return (data ?? [])
-    .map((row) => row.snapshot as unknown as Campaign)
-    .filter((item) => item && typeof item.id === "string");
+  const campaignRows = (data ?? []) as Array<{ id: string; legacy_id: string; snapshot: Campaign }>;
+  const campaignIds = campaignRows.map((row) => row.id);
+  const postRows = campaignIds.length
+    ? await (supabase as any).from("social_campaign_posts")
+      .select("campaign_id,legacy_post_id,execution_status,published_url,error_message")
+      .in("campaign_id", campaignIds)
+    : { data: [], error: null };
+  if (postRows.error) throw postRows.error;
+
+  const persistedPosts = new Map<string, { execution_status: string; published_url: string | null; error_message: string | null }>();
+  for (const row of postRows.data ?? []) {
+    persistedPosts.set(`${row.campaign_id}:${row.legacy_post_id}`, row);
+  }
+
+  return campaignRows
+    .map((row) => {
+      const item = row.snapshot as unknown as Campaign;
+      if (!item || typeof item.id !== "string") return null;
+      return {
+        ...item,
+        posts: item.posts.map((post) => {
+          const persisted = persistedPosts.get(`${row.id}:${post.id}`);
+          if (!persisted) return post;
+          const knownStatuses = ["Ready", "Scheduled", "Publishing", "Published", "Failed", "Cancelled", "Needs Reconciliation"];
+          return {
+            ...post,
+            exec: knownStatuses.includes(persisted.execution_status) ? persisted.execution_status as Post["exec"] : post.exec,
+            actual: persisted.published_url ?? post.actual,
+            reason: persisted.error_message ?? post.reason,
+          };
+        }),
+      };
+    })
+    .filter((item): item is Campaign => Boolean(item));
 }
 
 /**

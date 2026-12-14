@@ -130,7 +130,7 @@ function Dampak() {
         versions: [{ v: "v1", label: "Dibuat", at: "Baru saja", note: "Generate Laporan Dampak" }],
         activity: [{ who: "Tim Analisis", what: "Laporan dibuat dari Generate Laporan Dampak", at: "Baru saja", v: "v1" }],
       });
-      toast.success("Laporan tercatat di Arsip & Pengetahuan");
+      toast.warning("Entri contoh dibuat di Arsip; dokumen laporan belum dihasilkan.");
       setGenerating(false);
     }, 900);
   };
@@ -141,6 +141,10 @@ function Dampak() {
   return (
     <PageShell eyebrow="Measure" title="Dampak" description="Evaluasi perubahan kondisi situasi sebelum dan setelah rangkaian respons dijalankan.">
       <div className="space-y-4">
+        <section role="status" className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-4">
+          <p className="text-sm font-semibold text-amber-700 dark:text-amber-300">Mode PoC — data belum terhubung ke sumber produksi</p>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">Angka baseline/current, grafik, narasi, aktor, wilayah, platform, dan ringkasan pada halaman ini masih berupa data contoh statis. Angka tersebut bukan hasil pengukuran Situasi/EWS atau bukti dampak distribusi. Jangan gunakan sebagai laporan operasional atau dasar keputusan sampai konektor data dan periode observasi tervalidasi.</p>
+        </section>
         {/* 1 Situasi & Periode */}
         <section className="grid gap-4 rounded-lg border border-border bg-card p-5 md:grid-cols-[1fr_1.4fr]">
           <div>
@@ -167,8 +171,8 @@ function Dampak() {
 
         {/* 2 AI summary */}
         <section className="rounded-lg border border-primary/30 bg-card p-5">
-          <h2 className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-primary" />Ringkasan Evaluasi AI</h2>
-          <p className="mt-2 max-w-4xl text-sm leading-6 text-muted-foreground">Selama periode evaluasi, volume mention turun 22% dan sentimen negatif menurun 12 poin. Narasi “aksi meluas ke banyak kota” kehilangan dominasi, sementara narasi klarifikasi meningkat. Aktivitas di Jakarta menurun, tetapi Jawa Barat meningkat. Pada periode yang sama, 2 distribusi sosial dan publikasi melalui 16 kanal News dijalankan.</p>
+          <h2 className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-primary" />Ringkasan Evaluasi (Contoh PoC)</h2>
+          <p className="mt-2 max-w-4xl text-sm leading-6 text-muted-foreground">Contoh narasi evaluasi statis untuk demonstrasi antarmuka. Ringkasan ini belum dihitung oleh AI dan belum mengambil data dari observasi Situasi/EWS maupun publikasi aktual.</p>
           <div className="mt-3 flex flex-wrap gap-2 text-xs">
             {["Volume Mention ↓ 22%", "Sentimen Negatif ↓ 12 pt", "Narasi Klarifikasi ↑ 13 pt", "Jawa Barat ↑ 600 mention"].map((h) => <span key={h} className="rounded-md border border-border bg-accent/40 px-2 py-1">{h}</span>)}
           </div>
@@ -317,7 +321,7 @@ function Dampak() {
             <div><p className="mb-1 text-xs text-muted-foreground">Format</p><Select value={report.format} onValueChange={(format) => setReport((r) => ({ ...r, format }))}><SelectTrigger aria-label="Format" className="w-40"><SelectValue /></SelectTrigger><SelectContent>{["Document", "Spreadsheet", "Presentation", "PDF"].map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent></Select></div>
             <Button onClick={generate} disabled={generating}><FileText />{generating ? "Menyusun…" : "Generate Laporan Dampak"}</Button>
           </div>
-          {generated.length > 0 && <ul className="mt-4 space-y-2 text-xs">{generated.map((g, i) => <li key={i} className="rounded-md border border-border px-3 py-2">{g} <span className="ml-2 text-chart-2">Siap (simulasi) · tercatat di Arsip</span></li>)}</ul>}
+          {generated.length > 0 && <ul className="mt-4 space-y-2 text-xs">{generated.map((g, i) => <li key={i} className="rounded-md border border-border px-3 py-2">{g} <span className="ml-2 text-chart-2">Entri contoh · bukan dokumen laporan</span></li>)}</ul>}
 
           <div className="mt-6 rounded-md border border-border p-4">
             <p className="text-xs font-semibold">Jadwalkan Laporan Otomatis</p>

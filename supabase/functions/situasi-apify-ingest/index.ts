@@ -12,6 +12,7 @@ type NormalizedItem = {
   sourceName: string | null;
   province: string | null;
   region: string | null;
+  profileLocation: string | null;
   actorName: string | null;
 };
 
@@ -113,9 +114,14 @@ function normalizeItem(raw: unknown, category: Category, platformOverride?: stri
     platform: platform.slice(0, 80),
     sourceName: firstString(item, ["sourceName", "publisher", "source", "siteName", "website", "domain", "channelTitle", "channel", "channelName", "pageName", "source.title", "source.name", "publisher.name"]) ??
       firstString(nestedMetadata, ["siteName", "og:site_name", "publisher"]),
-    province: firstString(item, ["province", "provinsi"]) ?? firstString(nestedMetadata, ["province", "provinsi"]),
-    region: firstString(item, ["region", "location", "locationName", "city"]) ??
-      firstString(nestedMetadata, ["region", "location", "city"]),
+    // Only explicit event/incident/affected-area fields may populate EWS geography.
+    // Generic "location" and "city" fields are commonly the author's profile location.
+    province: firstString(item, ["eventProvince", "event_province", "incidentProvince", "incident_province", "affectedProvince", "affected_province"]) ??
+      firstString(nestedMetadata, ["eventProvince", "event_province", "incidentProvince", "incident_province", "affectedProvince", "affected_province"]),
+    region: firstString(item, ["eventRegion", "event_region", "incidentRegion", "incident_region", "eventLocation", "event_location", "incidentLocation", "incident_location", "affectedRegion", "affected_region"]) ??
+      firstString(nestedMetadata, ["eventRegion", "event_region", "incidentRegion", "incident_region", "eventLocation", "event_location", "incidentLocation", "incident_location", "affectedRegion", "affected_region"]),
+    profileLocation: firstString(item, ["profileLocation", "profile_location", "authorLocation", "author_location", "userLocation", "user_location", "location", "locationName", "city"]) ??
+      firstString(nestedMetadata, ["profileLocation", "profile_location", "authorLocation", "author_location", "userLocation", "user_location", "location", "locationName", "city"]),
     actorName: firstString(item, ["author", "authorName", "username", "accountName", "userName", "ownerUsername", "authorMeta.name", "author.userName"]),
   };
 }
@@ -242,6 +248,7 @@ async function consumeDataset(
         p_region: item.province ?? item.region,
         p_metadata: {
           source_category: category,
+          profile_location: item.profileLocation,
           source_name: item.sourceName,
           actor_id: actorId,
           actor_run_id: run.apifyRunId ?? run.actor_run_id ?? null,

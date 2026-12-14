@@ -175,7 +175,18 @@ export function SituationPromptStudio() {
     setStorageBusy(false);
   }
 
-  async function runExtraction() {\n    if (!sourceItemId.trim() || !activeVersionId) return;\n    setExtractBusy(true); setExtractError(null); setExtractionOutput(null);\n    try {\n      const result = await analyzeSituasiSourceItem({ data: { sourceItemId: sourceItemId.trim() } });\n      setExtractionOutput(result);\n    } catch (error) {\n      setExtractError(error instanceof Error ? error.message : "Ekstraksi gagal dijalankan.");\n    } finally { setExtractBusy(false); }\n  }\n\n  async function reviewPromptVersion(versionId: string, decision: "approved" | "rejected") {
+  async function runExtraction() {
+    if (!sourceItemId.trim() || !activeVersionId) return;
+    setExtractBusy(true); setExtractError(null); setExtractionOutput(null);
+    try {
+      const result = await analyzeSituasiSourceItem({ data: { sourceItemId: sourceItemId.trim() } });
+      setExtractionOutput(result);
+    } catch (error) {
+      setExtractError(error instanceof Error ? error.message : "Ekstraksi gagal dijalankan.");
+    } finally { setExtractBusy(false); }
+  }
+
+  async function reviewPromptVersion(versionId: string, decision: "approved" | "rejected") {
     setStorageBusy(true); setStorageError(null); setStorageMessage(null);
     const { error } = await db.rpc("situasi_review_prompt_version", { p_version_id: versionId, p_decision: decision, p_note: reviewNote || null });
     if (error) setStorageError(error.message);

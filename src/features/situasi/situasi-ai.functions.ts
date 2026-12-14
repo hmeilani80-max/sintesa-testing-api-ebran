@@ -61,12 +61,13 @@ export const analyzeSituasiSourceItem = createServerFn({ method: "POST" })
     const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY;
     const apiKey = process.env.GEMINI_API_KEY;
     const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+    const allowedModels = new Set(["gemini-2.5-flash"]);
 
     if (!authorization?.startsWith("Bearer ") || !url || !publishableKey) {
       throw new Error("Koneksi Supabase server belum dikonfigurasi.");
     }
     if (!apiKey) throw new Error("GEMINI_API_KEY belum dikonfigurasi di environment server.");
-    if (model !== "gemini-2.5-flash" && model !== process.env.GEMINI_MODEL) {
+    if (!allowedModels.has(model)) {
       throw new Error("Model Gemini tidak ada dalam allowlist server.");
     }
 
@@ -105,7 +106,7 @@ export const analyzeSituasiSourceItem = createServerFn({ method: "POST" })
 
     const profileLocation = firstString(source.raw_item, [
       "profileLocation", "profile_location", "authorLocation", "author_location",
-      "userLocation", "user_location", "location", "locationName", "city",
+      "userLocation", "user_location",
     ]);
     const sourceSnapshot = {
       source_item_id: source.id,

@@ -37,6 +37,9 @@ const productionPayload = z.object({
     transcript: z.string().max(100000),
     assetUrl: z.string().url().optional(),
     assetGenerationId: z.string().max(200).optional(),
+    aiProvider: z.enum(["Gemini", "Luma", "OpenAI", "Anthropic", "Grok"]).optional(),
+    aiModel: z.string().max(100).optional(),
+    generatedAt: z.string().datetime().optional(),
   }),
   history: z.array(z.object({
     version: z.number().int().min(0).optional(),

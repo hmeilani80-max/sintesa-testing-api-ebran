@@ -33,7 +33,7 @@ jobs:
         run: |
           mkdir -p /tmp/sintesa-semantic-baseline/supabase/migrations
           mkdir -p /tmp/sintesa-semantic-baseline/supabase/tests
-          base_port=$((56000 + (GITHUB_RUN_ID % 1000) * 10))
+          base_port=$((56000 + (GITHUB_RUN_ID % 900) * 10))
           db_port=$((base_port + 2))
           echo "SINTESA_DB_PORT=$db_port" >> "$GITHUB_ENV"
           cat > /tmp/sintesa-semantic-baseline/supabase/config.toml <<EOF

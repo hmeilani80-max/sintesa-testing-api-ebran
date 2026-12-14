@@ -44,7 +44,7 @@ jobs:
         if: steps.baseline.outputs.ready == 'true'
         shell: bash
         run: |
-          base_port=$((46000 + (GITHUB_RUN_ID % 1000) * 10))
+          base_port=$((46000 + (GITHUB_RUN_ID % 900) * 10))
           cat > supabase/config.toml <<EOF
           project_id = "sintesa-clean-${GITHUB_RUN_ID}"
 

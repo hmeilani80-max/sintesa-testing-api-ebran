@@ -71,8 +71,10 @@ Approval required: **yes, separately**.
 6. Confirm `arsip_items` is still absent.
 7. Recheck the exact 14 generic policies and the two missing canonical names.
    Abort if the policy set or definitions changed.
-8. Confirm the full canonical baseline catalog comparison still passes.
-   Do not repair the baseline ledger if any object differs.
+8. Confirm every canonical baseline schema object still matches production,
+   and that the only policy deltas are exactly the 14 audited generic policies
+   plus the two missing canonical topic names described above. Do not repair
+   the baseline ledger if any other object or policy definition differs.
 
 Verification gate: attach the before-state report and backup/PITR checkpoint
 identifier. No SQL is executed in this stage.

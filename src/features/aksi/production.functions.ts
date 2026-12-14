@@ -13,6 +13,10 @@ const productionPayload = z.object({
   strategyTitle: z.string().max(500).optional(),
   situationSlug: z.string().max(200).optional(),
   situationName: z.string().max(500).optional(),
+  strategyVersion: z.number().int().min(1).max(100000).optional(),
+  handoffId: z.string().trim().min(1).max(200).optional(),
+  sourceTaskIds: z.array(z.string().trim().min(1).max(200)).max(500).optional(),
+  sourceTaskTitles: z.array(z.string().max(500)).max(500).optional(),
   brief: z.object({
     theme: z.string().max(500), message: z.string().max(5000),
     points: z.array(z.string().max(1000)).max(100), style: z.array(z.string().max(100)).max(20),

@@ -150,7 +150,7 @@ Deno.serve(async (req: Request) => {
       });
     } catch (error) {
       // A network timeout may happen after Meta accepted the post. Do not auto-retry.
-      await rest(supabaseUrl, serviceKey, `social_campaign_posts?id=eq.${post.id}&user_id=eq.${authUser.id}`, "PATCH", {
+      await rest(supabaseUrl, serviceKey, `social_campaign_posts?id=eq.${post.id}&user_id=eq.${authUser.id}&execution_status=eq.Publishing`, "PATCH", {
         execution_status: "Needs Reconciliation",
         error_message: "Respons Meta tidak dapat dipastikan. Periksa Page sebelum mencoba ulang.",
         updated_at: new Date().toISOString(),

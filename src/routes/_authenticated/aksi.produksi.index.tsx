@@ -83,7 +83,7 @@ function Produksi() {
     const strategy = strategies.find((item) => item.slug === handoff.strategySlug);
     if (strategy) start(strategy, handoff);
   };
-  const generate = () => { createProductions(brief, types, origin); setOpen(false); };
+  const generate = () => { createProductions(brief, types, origin, models); setOpen(false); };
 
   const rows = productions.filter((p) => (family === "Semua Tipe" || p.family === family) && (source === "Semua Sumber" || p.source === source) && (status === "Semua Status" || p.status === status || approvalLabel(p.approval) === status));
   const pending = handoffs.filter((handoff) => !productions.some((item) => item.handoffId === handoff.handoffId));

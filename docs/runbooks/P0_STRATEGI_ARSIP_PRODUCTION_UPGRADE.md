@@ -102,10 +102,14 @@ Approval required: **yes, separately**.
 
 Apply only
 `supabase/migrations/20261214050000_normalize_situasi_policy_names.sql`.
-The migration is transactional and fails closed unless the exact 14 audited
-legacy policies and their definitions are present. It creates the two named
-canonical policies before dropping the 14 generic policies. It changes no
-grants, table rows, or RLS enablement.
+The migration is transactional and supports exactly two known states:
+(a) the audited production drift state, with the exact 14 generic policies,
+12 matching canonical policies, and the two missing topic policy names; or
+(b) a clean canonical install, with all 14 canonical policies and no generic
+policy, where it is a no-op. Any partial or unexpected policy state fails
+closed. In the production-drift path it creates the two named canonical
+policies before dropping the 14 generic policies. It changes no grants,
+table rows, or RLS enablement.
 
 Verify before recording the version as applied:
 - Exactly 59 policies exist in `public`.
@@ -116,9 +120,13 @@ Verify before recording the version as applied:
 - No grants changed.
 
 Then record version `20261214050000` as applied using the migration-repair
-workflow. Run the catalog test
-`supabase/tests/situasi_policy_normalization.test.sql` in the disposable
-Supabase CI environment before requesting production approval.
+workflow. The semantic-baseline CI recreates the audited 71-policy legacy
+state using the disposable-only fixture
+`supabase/fixtures/situasi_policy_legacy_state.sql`, applies this migration,
+and runs `supabase/tests/situasi_policy_normalization.test.sql`. The clean
+install workflow also applies the migration against an already-canonical
+baseline to verify the no-op path. Neither fixture nor CI connects to
+production.
 
 ## Stage 3 — Strategi/Handoff forward migration
 

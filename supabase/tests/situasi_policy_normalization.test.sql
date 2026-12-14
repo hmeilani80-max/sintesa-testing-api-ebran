@@ -1,11 +1,14 @@
--- Catalog contract for the production Situasi policy normalization.
--- Run after canonical baseline ledger adoption and the policy normalization migration.
+-- Catalog contract for the Situasi policy normalization.
+-- Runs after all forward migrations; Arsip adds its own non-Situasi policy.
 BEGIN;
-SELECT plan(6);
+SELECT plan(7);
 
 SELECT ok(
-  (SELECT count(*) = 59 FROM pg_policies WHERE schemaname = 'public'),
-  'Public schema has exactly the 59 canonical policies'
+  (SELECT count(*) = 22
+   FROM pg_policies
+   WHERE schemaname = 'public'
+     AND left(tablename, 8) = 'situasi_'),
+  'Situasi retains the 22 canonical policies'
 );
 
 SELECT ok(
@@ -15,6 +18,36 @@ SELECT ok(
       AND policyname = 'situasi_authenticated_access'
   ),
   'No legacy generic Situasi policy remains'
+);
+
+SELECT ok(
+  (SELECT count(*) = 14
+   FROM pg_policies
+   WHERE schemaname = 'public'
+     AND tablename = ANY(ARRAY[
+       'situasi_account_profiles',
+       'situasi_account_relations',
+       'situasi_account_uploads',
+       'situasi_actors',
+       'situasi_clusters',
+       'situasi_comments',
+       'situasi_manipulation_contents',
+       'situasi_manipulation_patterns',
+       'situasi_narratives',
+       'situasi_region_metrics',
+       'situasi_sentiment_metrics',
+       'situasi_topic_monitoring',
+       'situasi_topics',
+       'situasi_trend_points'
+     ])
+     AND policyname = tablename || '_authenticated_all'
+     AND permissive = 'PERMISSIVE'
+     AND cmd = 'ALL'
+     AND cardinality(roles) = 1
+     AND 'authenticated' = ANY(roles)
+     AND qual = 'true'
+     AND with_check = 'true'),
+  'All 14 Situasi tables have their canonical authenticated ALL policy'
 );
 
 SELECT ok(
@@ -50,13 +83,15 @@ SELECT ok(
 );
 
 SELECT ok(
-  (SELECT count(*) = 39
-   FROM pg_class c
-   JOIN pg_namespace n ON n.oid = c.relnamespace
-   WHERE n.nspname = 'public'
-     AND c.relkind IN ('r', 'p')
-     AND c.relrowsecurity),
-  'All 39 public tables retain row-level security'
+  NOT EXISTS (
+    SELECT 1
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public'
+      AND c.relkind IN ('r', 'p')
+      AND NOT c.relrowsecurity
+  ),
+  'Every public application table retains row-level security'
 );
 
 SELECT ok(

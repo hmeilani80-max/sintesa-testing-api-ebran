@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
+import { analyzeSituasiSourceItem } from "./situasi-ai.functions";
 
 const db = supabase as any;
 
@@ -119,6 +120,10 @@ export function SituationPromptStudio() {
   const [storageBusy, setStorageBusy] = useState(false);
   const [storageError, setStorageError] = useState<string | null>(null);
   const [storageMessage, setStorageMessage] = useState<string | null>(null);
+  const [sourceItemId, setSourceItemId] = useState("");
+  const [extractBusy, setExtractBusy] = useState(false);
+  const [extractError, setExtractError] = useState<string | null>(null);
+  const [extractionOutput, setExtractionOutput] = useState<any>(null);
   const selected = STAGES.find((stage) => stage.id === selectedId) ?? STAGES[0];
   const visibleStages = useMemo(() => STAGES.filter((stage) => `${stage.name} ${stage.group} ${stage.status}`.toLowerCase().includes(query.toLowerCase())), [query]);
   const draft = drafts[selected.id] ?? selected.prompt;
@@ -168,6 +173,17 @@ export function SituationPromptStudio() {
     if (error) setStorageError(error.message);
     else { setStorageMessage("Versi baru diajukan untuk persetujuan. Versi aktif belum berubah."); await refreshHistory(); }
     setStorageBusy(false);
+  }
+
+  async function runExtraction() {
+    if (!sourceItemId.trim() || !activeVersionId) return;
+    setExtractBusy(true); setExtractError(null); setExtractionOutput(null);
+    try {
+      const result = await analyzeSituasiSourceItem({ data: { sourceItemId: sourceItemId.trim() } });
+      setExtractionOutput(result);
+    } catch (error) {
+      setExtractError(error instanceof Error ? error.message : "Ekstraksi gagal dijalankan.");
+    } finally { setExtractBusy(false); }
   }
 
   async function reviewPromptVersion(versionId: string, decision: "approved" | "rejected") {
@@ -246,6 +262,16 @@ export function SituationPromptStudio() {
             {isAiStage ? <section className="space-y-3 rounded-lg border border-primary/25 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="flex items-center gap-2 text-sm font-semibold"><History className="size-4 text-primary" /> Versi, persetujuan & aktivasi</h4><p className="mt-1 text-[11px] text-muted-foreground">Ajukan versi baru; reviewer lain harus menyetujui sebelum backend boleh menggunakannya.</p></div><Badge variant="outline">{activeVersionId ? "Ada versi aktif" : "Belum ada versi aktif"}</Badge></div>
               <div className="flex flex-wrap items-center gap-2"><Button size="sm" onClick={() => void submitPromptVersion()} disabled={storageBusy || !draft.trim()}>{storageBusy ? <Loader2 className="size-3.5 animate-spin" /> : <GitBranch className="size-3.5" />}Ajukan versi untuk review</Button><span className="text-[10px] text-muted-foreground">Tidak langsung mengubah prompt produksi.</span></div>
+              {selected.id === "extract" && <div className="space-y-2 rounded-md border border-primary/20 bg-primary/[0.03] p-3">
+                <div><h5 className="text-xs font-semibold">Uji integrasi backend · Ekstraksi fakta</h5><p className="mt-1 text-[10px] leading-4 text-muted-foreground">Backend mengambil item mentah dari Supabase, membaca prompt versi aktif yang sudah disetujui, memanggil Gemini, memvalidasi JSON, lalu menyimpan hasil sebagai needs_review. Tidak menulis ke observasi atau EWS.</p></div>
+                <Label htmlFor="situasi-source-item-id" className="text-xs">ID item sumber (UUID)</Label>
+                <div className="flex flex-col gap-2 sm:flex-row"><Input id="situasi-source-item-id" value={sourceItemId} onChange={(event) => setSourceItemId(event.target.value)} placeholder="UUID dari situasi_apify_items" className="font-mono text-xs" /><Button size="sm" onClick={() => void runExtraction()} disabled={!activeVersionId || extractBusy || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sourceItemId.trim())}>{extractBusy ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}Jalankan Gemini</Button></div>
+                {!activeVersionId && <p className="text-[10px] text-amber-700">Setujui satu versi prompt ekstraksi terlebih dahulu.</p>}
+                <p className="text-[10px] text-muted-foreground">Aksi ini memanggil API Gemini dan dapat memakai kuota/biaya akun. Tidak berjalan otomatis.</p>
+                {extractError && <p role="alert" className="text-xs text-destructive">{extractError}</p>}
+                {extractionOutput && <div className="space-y-1 rounded-md border bg-background p-2"><div className="flex flex-wrap items-center gap-2"><Badge variant="secondary">Perlu review manusia</Badge><span className="text-[10px] text-muted-foreground">Gemini · {extractionOutput.model} · Prompt v{extractionOutput.promptVersion}</span>{extractionOutput.alreadyExists && <Badge variant="outline">Hasil tersimpan sebelumnya</Badge>}</div><p className="break-all text-[10px] text-muted-foreground">Extraction ID: {extractionOutput.extractionId}</p><pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words text-[10px] leading-4">{JSON.stringify(extractionOutput.result, null, 2)}</pre></div>}
+              </div>}
+
               {storageMessage && <p role="status" className="text-xs text-emerald-700">{storageMessage}</p>}
               {storageError && <p role="alert" className="text-xs text-destructive">{storageError}</p>}
               <div className="rounded-md border p-3"><Label htmlFor="situasi-review-note" className="text-xs">Catatan reviewer (opsional)</Label><Textarea id="situasi-review-note" value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} rows={2} className="mt-1 text-xs" placeholder="Alasan persetujuan / penolakan, risiko, atau koreksi yang diminta…" /></div>

@@ -4,11 +4,11 @@ BEGIN;
 SELECT plan(7);
 
 SELECT ok(
-  (SELECT count(*) = 25
+  (SELECT count(*) = 27
    FROM pg_policies
    WHERE schemaname = 'public'
      AND left(tablename, 8) = 'situasi_'),
-  'Situasi retains 22 canonical policies plus 3 prompt governance read policies'
+  'Situasi retains 22 canonical policies plus 5 prompt governance and extraction policies'
 );
 
 SELECT ok(

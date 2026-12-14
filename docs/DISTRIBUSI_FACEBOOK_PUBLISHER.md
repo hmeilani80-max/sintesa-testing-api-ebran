@@ -4,11 +4,11 @@
 - Authenticated Edge Function: `social-publish`.
 - The function resolves the caller through Supabase Auth and scopes the post lookup to that caller's `user_id`.
 - It requires the parent campaign's `approval_status = 'Disetujui'`.
-- It currently publishes text-only Facebook Page posts through Meta Graph API v27.0 `POST /{page-id}/feed`.
+- It currently publishes text-only Facebook Page posts only when the linked production asset is a `News Article` with no media URL, through Meta Graph API v27.0 `POST /{page-id}/feed`.
 - It claims a post as `Publishing` before calling Meta and only stores `Published` plus a permalink after Meta returns a post ID.
 - Existing published URLs are idempotently returned without another provider call.
 - An ambiguous network timeout becomes `Needs Reconciliation`; it is not automatically retried because Meta may have accepted the post.
-- Non-Facebook platforms and media-bearing posts are rejected rather than marked as published or silently stripped of media.
+- Non-Facebook platforms, Carousel, Infografis, Video, Audio, and media-bearing posts are rejected rather than marked as published or silently stripped of media. The current social-post builder primarily targets visual assets, so a Facebook action appears only for a Facebook post linked to a text-only News Article.
 
 ## Required Edge Function secrets
 Set these in Supabase Edge Function secrets; never put them in browser storage, `app_state`, or Git:

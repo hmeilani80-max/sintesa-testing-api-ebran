@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "docs/database/reconstruction/sintesa_39_table_clean_install_baseline.semantic.sql"
+      - "supabase/migrations/**"
+      - "supabase/fixtures/**"
       - "supabase/tests/**"
       - ".github/workflows/database-semantic-baseline.yml"
   workflow_dispatch:
@@ -38,6 +40,10 @@ jobs:
             /tmp/sintesa-semantic-baseline/supabase/tests/
           cp supabase/tests/strategy_handoff_contract.test.sql \
             /tmp/sintesa-semantic-baseline/supabase/tests/
+          cp supabase/tests/strategi_arsip_upgrade.test.sql \
+            /tmp/sintesa-semantic-baseline/supabase/tests/
+          cp supabase/tests/situasi_policy_normalization.test.sql \
+            /tmp/sintesa-semantic-baseline/supabase/tests/
 
       - name: Start fresh disposable Supabase stack (no app migrations)
         working-directory: /tmp/sintesa-semantic-baseline
@@ -55,6 +61,22 @@ jobs:
           psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/docs/database/reconstruction/sintesa_39_table_clean_install_baseline.semantic.sql"
+
+      - name: Recreate audited legacy Situasi policy drift (disposable fixture)
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file "$GITHUB_WORKSPACE/supabase/fixtures/situasi_policy_legacy_state.sql"
+
+      - name: Apply Situasi policy normalization migration
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+            --set ON_ERROR_STOP=1 \
+            --file "$GITHUB_WORKSPACE/supabase/migrations/20261214050000_normalize_situasi_policy_names.sql"
 
       - name: Apply Strategi to Aksi handoff migration to disposable database
         env:

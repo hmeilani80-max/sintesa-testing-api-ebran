@@ -108,7 +108,7 @@ function Arsip() {
                 <div className="mt-3 flex flex-wrap gap-2 text-xs">
                   <Button size="sm" variant="secondary" onClick={() => setOpen(i)}>Buka</Button>
                   {i.modul !== "Upload Manual" && <Button size="sm" variant="ghost" asChild><SourceLink item={i}>Lihat Sumber</SourceLink></Button>}
-                  {i.downloadable && i.canAccess && <Button size="sm" variant="ghost" onClick={() => void downloadItem(i)}><Download />Download</Button>}
+                  {i.storagePath && i.canAccess && <Button size="sm" variant="ghost" onClick={() => void downloadItem(i)}><Download />Download File</Button>}
                 </div>
               </article>
             ))}
@@ -301,7 +301,7 @@ function UploadDialog({ open, initialJenis, onClose, onSave }: { open: boolean; 
       <DialogContent className="max-w-lg">
         <DialogHeader><DialogTitle>{initialJenis === "Dataset" ? "Unggah Dataset" : "Unggah Dokumen"}</DialogTitle><DialogDescription>Unggah {initialJenis === "Dataset" ? "dataset" : "dokumen"} resmi/manual ke repository.</DialogDescription></DialogHeader>
         <div className="grid gap-3 text-xs">
-          <div className="grid gap-1"><Label htmlFor="up-file">File</Label><Input id="up-file" type="file" onChange={(e) => { const file = e.target.files?.[0]; setSelectedFile(file); setD({ ...d, file: file?.name ?? "", title: d.title || (file?.name.replace(/\.[^.]+$/, "") ?? "") }); }} /></div>
+          <div className="grid gap-1"><Label htmlFor="up-file">File</Label><Input id="up-file" type="file" accept=".pdf,.txt,.csv,.json,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" onChange={(e) => { const file = e.target.files?.[0]; setSelectedFile(file); setD({ ...d, file: file?.name ?? "", title: d.title || (file?.name.replace(/\.[^.]+$/, "") ?? "") }); }} /></div>
           <div className="grid gap-1"><Label htmlFor="up-title">Judul</Label><Input id="up-title" value={d.title} onChange={(e) => setD({ ...d, title: e.target.value })} /></div>
           <div className="grid grid-cols-2 gap-2">
             <div className="grid gap-1"><Label>Jenis</Label><Select value={d.jenis} onValueChange={(v) => setD({ ...d, jenis: v as Jenis })}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{JENIS.map((j) => <SelectItem key={j} value={j}>{j}</SelectItem>)}</SelectContent></Select></div>

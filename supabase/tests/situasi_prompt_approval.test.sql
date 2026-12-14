@@ -32,13 +32,13 @@ SELECT ok(
 SELECT ok(
   has_function_privilege('authenticated', 'public.situasi_submit_prompt_version(text,text,text,jsonb)', 'EXECUTE')
   AND NOT has_function_privilege('anon', 'public.situasi_submit_prompt_version(text,text,text,jsonb)', 'EXECUTE')
-  AND NOT has_function_privilege('public', 'public.situasi_submit_prompt_version(text,text,text,jsonb)', 'EXECUTE'),
+  AND NOT EXISTS (SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a WHERE p.oid = 'public.situasi_submit_prompt_version(text,text,text,jsonb)'::regprocedure AND a.grantee = 0 AND a.privilege_type = 'EXECUTE'),
   'Only authenticated users can submit a prompt version'
 );
 SELECT ok(
   has_function_privilege('authenticated', 'public.situasi_review_prompt_version(uuid,text,text)', 'EXECUTE')
   AND NOT has_function_privilege('anon', 'public.situasi_review_prompt_version(uuid,text,text)', 'EXECUTE')
-  AND NOT has_function_privilege('public', 'public.situasi_review_prompt_version(uuid,text,text)', 'EXECUTE'),
+  AND NOT EXISTS (SELECT 1 FROM pg_proc p CROSS JOIN LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a WHERE p.oid = 'public.situasi_review_prompt_version(uuid,text,text)'::regprocedure AND a.grantee = 0 AND a.privilege_type = 'EXECUTE'),
   'Only authenticated users can review a prompt version'
 );
 SELECT ok(

@@ -33,14 +33,16 @@ const contentSchema = z.object({
 import { getProductionPrompt } from "./prompt-templates";
 import { getWorkspacePrompt } from "./prompt-store.server";
 
-const generateInput = z.object({ type: outputType, brief: briefSchema });
+const generateInput = z.object({ type: outputType, brief: briefSchema, model: z.string().trim().min(1).max(100).optional() });
 export const generateProductionContent = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => generateInput.parse(input))
   .handler(async ({ data }) => {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) throw new Error("AI belum dikonfigurasi. Tambahkan GEMINI_API_KEY pada environment server Vercel lalu redeploy.");
-    const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+    const model = data.model ?? process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
+    const allowedModels = new Set(["gemini-2.5-flash", process.env.GEMINI_MODEL].filter((value): value is string => Boolean(value)));
+    if (!allowedModels.has(model)) throw new Error("Model Gemini tidak ada dalam allowlist server.");
     const prompt = await getWorkspacePrompt(data.type, data.brief, getProductionPrompt(data.type, data.brief));
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
       method: "POST",

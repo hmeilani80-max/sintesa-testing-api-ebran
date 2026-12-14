@@ -498,7 +498,14 @@ export function AksiProvider({ children }: { children: ReactNode }) {
         const items = buildItems(brief, availableTypes, origin, 21 + productions.length);
         setProductions((cur) => [...items, ...cur]);
         audit(`${items.length} item Produksi dibuat dari ${origin.source === "Strategi" ? `Strategi “${origin.strategyTitle}”` : "brief manual"}`);
-        for (const it of items) void runGeneration(it.id, undefined, it).catch(() => undefined);
+        for (const item of items) {
+          // Store the initial Draft first so failed provider calls never leave an untracked UI-only item.
+          void saveProductionItem({ data: item }).then(() => runGeneration(item.id, undefined, item)).catch((error: unknown) => {
+            console.error("[Produksi] Gagal menyimpan draft awal atau memulai generasi.", error);
+            setProductions((current) => current.map((candidate) => candidate.id === item.id ? { ...candidate, status: "Draft" } : candidate));
+            toast.error("Draft Produksi gagal disimpan atau generasi tidak dapat dimulai. Periksa koneksi dan konfigurasi AI.");
+          });
+        }
         return items.map((i) => i.id);
       },
       generate: (id, settings) => {

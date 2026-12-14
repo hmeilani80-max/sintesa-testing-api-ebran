@@ -35,6 +35,25 @@ jobs:
           mkdir -p /tmp/sintesa-semantic-baseline/supabase/tests
           cat > /tmp/sintesa-semantic-baseline/supabase/config.toml <<'EOF'
           project_id = "sintesa-semantic-baseline"
+
+          [api]
+          port = 55321
+
+          [db]
+          port = 55322
+          shadow_port = 55320
+
+          [studio]
+          port = 55323
+
+          [inbucket]
+          port = 55324
+
+          [analytics]
+          port = 55327
+
+          [db.pooler]
+          port = 55329
           EOF
           cp supabase/tests/clean_install_contract.test.sql \
             /tmp/sintesa-semantic-baseline/supabase/tests/
@@ -58,7 +77,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/docs/database/reconstruction/sintesa_39_table_clean_install_baseline.semantic.sql"
 
@@ -66,7 +85,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/fixtures/situasi_policy_legacy_state.sql"
 
@@ -74,7 +93,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/migrations/20261214050000_normalize_situasi_policy_names.sql"
 
@@ -82,7 +101,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/migrations/20261215000100_versioned_strategi_action_handoffs.sql"
 
@@ -90,7 +109,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: |
-          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" \
+          psql "postgresql://postgres:postgres@127.0.0.1:55322/postgres" \
             --set ON_ERROR_STOP=1 \
             --file "$GITHUB_WORKSPACE/supabase/migrations/20261216000000_arsip_items_persistence_upgrade.sql"
 

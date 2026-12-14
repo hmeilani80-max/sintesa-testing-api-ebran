@@ -5,6 +5,7 @@ export const PURPOSES = ["Diseminasi Informasi", "Klarifikasi", "Penguatan Infor
 
 /** Which platforms each social asset type is suited to. */
 export const PLATFORM_FIT: Partial<Record<OutputType, string[]>> = {
+  "News Article": ["Facebook"],
   "Video Pendek": ["TikTok", "Instagram", "YouTube", "Facebook"],
   Carousel: ["Instagram", "Facebook", "X"],
   Infografis: ["X", "Instagram", "Facebook"],

@@ -84,7 +84,7 @@ Approval required: **yes, separately**.
 The baseline SQL must not be run. After Stage 0 passes, record only version
 `20261214000000` as already applied using the Supabase migration-repair
 workflow (for example, the linked-project
-`supabase migration repair --status applied 20261214000000` command, after
+`supabase migration repair 20261214000000 --status applied` command, after
 checking the installed CLI help and linked project).
 
 Verify immediately:
@@ -171,12 +171,17 @@ especially `20261214000000`, is a stop condition. **Do not run
 `supabase db push` blindly**: it may apply all pending migrations in one
 operation and bypass the separate approval gates above.
 
-For separately approved execution, apply one reviewed SQL file at a time,
-verify its postconditions, then record that exact version as applied before
-moving to the next stage. Use the installed Supabase CLI's `--help` output
-to confirm migration-repair syntax. Re-run the dry-run after each ledger
-recording; the remaining pending list must be the exact suffix of the
-sequence above.
+For separately approved execution, apply the exact committed SQL file for
+one version at a time (for example, with `psql --set ON_ERROR_STOP=1
+--file <migration-file>` against the confirmed linked project), verify its
+postconditions, then record that exact version as applied with
+`supabase migration repair <version> --status applied` before moving to the
+next stage. This is a controlled exception to ordinary `db push` deployment
+because this upgrade requires separate approval gates; do not run ad-hoc SQL
+or use this path without a reviewed backup and exact file checksum. Confirm
+the installed CLI syntax with `supabase migration repair --help`. Re-run the
+dry-run after each ledger recording; the remaining pending list must be the
+exact suffix of the sequence above.
 
 ## Rollback and recovery plan
 
